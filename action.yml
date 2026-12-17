@@ -27,7 +27,7 @@ runs:
         INPUT_DISTRO: ${{ inputs.distro }}
         INPUT_COMMAND: ${{ inputs.command }}
         INPUT_IGNORE: ${{ inputs.ignore }}
-        PYTHONPATH: ${{ github.action_path }}/src
+        SOURCE: ${{ github.action_path }}/src
       run: |
         case "$INPUT_COMMAND" in
           scan | check) ;;
@@ -48,8 +48,11 @@ runs:
         while IFS= read -r line; do
           [[ -z "$line" ]] || args+=("$line")
         done <<< "$INPUT_PATHS"
+        # -I keeps Python from importing modules out of the project being scanned.
+        start='import sys; sys.path.insert(0, sys.argv.pop(1)); from sysneeds.cli import main; sys.exit(main())'
         status=0
-        report=$(python3 -m sysneeds "$INPUT_COMMAND" "${args[@]}" 2>&1) || status=$?
-        echo "$report"
-        { echo '```text'; echo "$report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        report=$(python3 -I -c "$start" "$SOURCE" "$INPUT_COMMAND" "${args[@]}" 2>&1) || status=$?
+        printf '%s\n' "$report"
+        # Indented Markdown code has no closing mark that a file name could imitate.
+        { echo; printf '%s\n' "$report" | sed 's/^/    /'; echo; } >> "$GITHUB_STEP_SUMMARY"
         exit "$status"

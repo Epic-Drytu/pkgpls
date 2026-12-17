@@ -13,7 +13,7 @@ import urllib.request
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
-from typing import IO
+from typing import IO, Any
 from xml.etree import ElementTree
 
 import tomllib
@@ -31,6 +31,8 @@ _DEBIAN_LINE = re.compile(
 _ARCH_FILE = re.compile(r"usr/lib/(" + _LIBRARY.pattern + ")")
 _FEDORA_PROVIDE = re.compile(r"(" + _LIBRARY.pattern + r")\(\)\(64bit\)")
 _PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9+._-]*")
+# Driver libraries must match the kernel driver, so one fixed version can break the display.
+DRIVER = re.compile(r"(?:lib)?nvidia-.+-\d{3}(?:-server)?")
 _DEV_SUFFIXES = ("-dev", "-devel", "-dbg", "-debug", "-static")
 
 
@@ -108,7 +110,8 @@ PARSERS: dict[str, Callable[[IO[bytes]], Pairs]] = {
 def build(pairs: Iterable[tuple[str, str]], overrides: Mapping[str, str]) -> dict[str, str]:
     owners: dict[str, set[str]] = defaultdict(set)
     for library, package in pairs:
-        owners[library].add(package)
+        if not DRIVER.fullmatch(package):
+            owners[library].add(package)
     index = {
         library: min(packages, key=lambda package: _rank(library, package))
         for library, packages in owners.items()
@@ -167,6 +170,22 @@ def _open_fedora(base: str) -> IO[bytes]:
     return io.BytesIO(data)
 
 
+def read_pairs(distro: Mapping[str, Any]) -> list[tuple[str, str]]:
+    pairs: list[tuple[str, str]] = []
+    published: set[str] = set()
+    for url in distro["urls"]:
+        is_fedora = distro["format"] == "fedora"
+        source = _open_fedora(url) if is_fedora else io.BytesIO(_download(url))
+        pairs += PARSERS[distro["format"]](source)
+        for component in distro.get("components", []):
+            packages = f"{url.rpartition('/')[0]}/{component}/binary-amd64/Packages.gz"
+            text = gzip.decompress(_download(packages)).decode()
+            published |= set(re.findall(r"^Package: (\S+)$", text, re.MULTILINE))
+    if published:
+        pairs = [(library, package) for library, package in pairs if package in published]
+    return pairs
+
+
 def main() -> None:
     distros = tomllib.loads((TOOLS / "distros.toml").read_text())["distro"]
     overrides = tomllib.loads((TOOLS / "overrides.toml").read_text())
@@ -182,12 +201,7 @@ def main() -> None:
         name: str = distro["id"]
         if wanted and name not in wanted:
             continue
-        parse = PARSERS[distro["format"]]
-        pairs: list[tuple[str, str]] = []
-        for url in distro["urls"]:
-            is_fedora = distro["format"] == "fedora"
-            pairs += parse(_open_fedora(url) if is_fedora else io.BytesIO(_download(url)))
-        index = build(pairs, overrides.get(name.partition(":")[0], {}))
+        index = build(read_pairs(distro), overrides.get(name.partition(":")[0], {}))
         ensure_plausible(name, index)
         path = DATA / f"{name.replace(':', '-')}.json.gz"
         write(path, index)

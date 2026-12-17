@@ -1,5 +1,6 @@
 import gzip
 import io
+import json
 import tarfile
 
 import pytest
@@ -111,3 +112,39 @@ def test_refuses_to_publish_a_suspiciously_small_index():
 def test_rejects_package_names_that_could_reach_a_shell():
     with pytest.raises(SystemExit, match="invalid package name"):
         bi.build([("liba.so.1", "x;rm")], {})
+
+
+def test_debian_packages_that_are_no_longer_published_are_dropped(monkeypatch):
+    # Contents files keep listing packages that an update has replaced.
+    files = {
+        "https://x/noble/Contents-amd64.gz": "usr/lib/liba.so.1 a1\nusr/lib/libb.so.1 b1\n",
+        "https://x/noble/main/binary-amd64/Packages.gz": "Package: a1\nDepends: b1\n",
+        "https://x/noble/universe/binary-amd64/Packages.gz": "Package: a2\n",
+    }
+    monkeypatch.setattr(bi, "_download", lambda url: gz(files[url]).read())
+    distro = {"format": "debian", "urls": ["https://x/noble/Contents-amd64.gz"]}
+    assert len(bi.read_pairs(distro)) == 2
+    distro["components"] = ["main", "universe"]
+    assert bi.read_pairs(distro) == [("liba.so.1", "a1")]
+
+
+def test_graphics_driver_packages_are_never_suggested():
+    # They must match the kernel driver, so naming one version can break the display.
+    pairs = [
+        ("libcuda.so.1", "libnvidia-compute-390"),
+        ("libcuda.so.1", "libnvidia-compute-580-server"),
+        ("libnvidia-egl-wayland.so.1", "libnvidia-egl-wayland1"),
+    ]
+    assert bi.build(pairs, {}) == {"libnvidia-egl-wayland.so.1": "libnvidia-egl-wayland1"}
+
+
+@pytest.mark.parametrize("path", sorted(bi.DATA.glob("*.gz")), ids=lambda path: path.name)
+def test_shipped_maps_avoid_packages_that_make_apt_remove_others(path):
+    index = json.loads(gzip.decompress(path.read_bytes()))
+    assert not [package for package in index.values() if bi.DRIVER.fullmatch(package)]
+    if path.name.startswith(("debian", "ubuntu")):
+        assert index["libjack.so.0"] == "libjack-jackd2-0"
+        assert index["libc++.so.1"] == "libc++1"
+        assert index["libomp.so.5"] == "libomp5"
+    if path.name.startswith("ubuntu"):
+        assert index["libappindicator3.so.1"] == "libayatana-appindicator3-1"

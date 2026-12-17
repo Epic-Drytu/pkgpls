@@ -1,5 +1,6 @@
 # Supported distros. To add a release, add an entry and run:
 #   python tools/build_index.py <id>
+# Components: where to check that a package still exists, as Ubuntu's Contents keep old ones.
 # Formats: debian (Contents file), fedora (repository base URL), alpine (APKINDEX), arch (files db).
 
 [[distro]]
@@ -19,6 +20,7 @@ urls = [
   "https://archive.ubuntu.com/ubuntu/dists/jammy/Contents-amd64.gz",
   "https://archive.ubuntu.com/ubuntu/dists/jammy-updates/Contents-amd64.gz",
 ]
+components = ["main", "restricted", "universe", "multiverse"]
 
 [[distro]]
 id = "ubuntu:24.04"
@@ -27,6 +29,7 @@ urls = [
   "https://archive.ubuntu.com/ubuntu/dists/noble/Contents-amd64.gz",
   "https://archive.ubuntu.com/ubuntu/dists/noble-updates/Contents-amd64.gz",
 ]
+components = ["main", "restricted", "universe", "multiverse"]
 
 [[distro]]
 id = "ubuntu:26.04"
@@ -35,6 +38,7 @@ urls = [
   "https://archive.ubuntu.com/ubuntu/dists/resolute/Contents-amd64.gz",
   "https://archive.ubuntu.com/ubuntu/dists/resolute-updates/Contents-amd64.gz",
 ]
+components = ["main", "restricted", "universe", "multiverse"]
 
 [[distro]]
 id = "fedora:44"

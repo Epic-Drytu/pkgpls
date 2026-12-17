@@ -48,6 +48,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "S"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S"]
+"tools/local_ci.py" = ["S"]  # runs fixed commands and never ships
 
 [tool.mypy]
 strict = true

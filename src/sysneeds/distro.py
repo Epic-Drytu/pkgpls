@@ -16,12 +16,13 @@ from .elf import ElfError, read_elf
 
 DATA = Path(__file__).parent / "data"
 
+# Words in braces are for unattended use. With -y alone, apt removes conflicting packages.
 _INSTALL = {
-    "debian": "apt-get install -y --no-install-recommends",
-    "ubuntu": "apt-get install -y --no-install-recommends",
-    "fedora": "dnf install -y",
+    "debian": "apt-get install {-y} {--no-remove} --no-install-recommends",
+    "ubuntu": "apt-get install {-y} {--no-remove} --no-install-recommends",
+    "fedora": "dnf install {-y}",
     "alpine": "apk add --no-cache",
-    "arch": "pacman -S --noconfirm",
+    "arch": "pacman -S {--noconfirm}",
 }
 _LIBC_PACKAGES = frozenset({"libc6", "glibc", "musl"})
 
@@ -46,8 +47,12 @@ class Distro:
     def is_libc_package(self, library: str) -> bool:
         return self.packages.get(library) in _LIBC_PACKAGES
 
-    def install_command(self, packages: Iterable[str]) -> str:
-        return " ".join([_INSTALL[self.name], *sorted(packages)])
+    def install_command(self, packages: Iterable[str], *, unattended: bool) -> str:
+        """Without `unattended` the package manager asks first."""
+        words = _INSTALL[self.name].split()
+        if not unattended:
+            words = [word for word in words if not word.startswith("{")]
+        return " ".join([*(word.strip("{}") for word in words), *sorted(packages)])
 
 
 def supported() -> list[str]:
@@ -83,11 +88,8 @@ def host_arch() -> str:
 
 
 def host_distro_id(path: Path = Path("/etc/os-release")) -> str | None:
-    try:
-        lines = path.read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return None
-    fields = {key: value.strip("\"'") for key, _, value in (line.partition("=") for line in lines)}
+    pairs = (line.partition("=") for line in _read_lines(path))
+    fields = {key: value.strip("\"'") for key, _, value in pairs}
     version = fields.get("VERSION_ID", "")
     releases = supported()
     for name in [fields.get("ID", ""), *fields.get("ID_LIKE", "").split()]:
@@ -108,7 +110,7 @@ def library_directories(
     """Directories the dynamic loader searches, in order, for both glibc and musl."""
     directories = [d for d in environ.get("LD_LIBRARY_PATH", "").split(":") if d]
     for musl_path in sorted(etc.glob("ld-musl-*.path")):
-        directories += musl_path.read_text().replace(":", "\n").split()
+        directories += [d for line in _read_lines(musl_path) for d in line.split(":") if d]
     directories += _ld_so_conf(etc / "ld.so.conf", set())
     directories += ["/lib64", "/usr/lib64", "/lib", "/usr/lib", "/usr/local/lib"]
     multiarch = f"{platform.machine()}-linux-gnu"
@@ -116,12 +118,20 @@ def library_directories(
     return [Path(d) for d in dict.fromkeys(directories)]
 
 
+def _read_lines(path: Path) -> list[str]:
+    """A missing, forbidden or badly encoded system file must not stop the scan."""
+    try:
+        return path.read_text(encoding="utf-8", errors="surrogateescape").splitlines()
+    except OSError:
+        return []
+
+
 def _ld_so_conf(path: Path, seen: set[Path]) -> list[str]:
-    if path in seen or not path.is_file():
+    if path in seen:
         return []
     seen.add(path)
     directories = []
-    for raw in path.read_text().splitlines():
+    for raw in _read_lines(path):
         line = raw.partition("#")[0].strip()
         if line.startswith("include"):
             for pattern in line.split()[1:]:

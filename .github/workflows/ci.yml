@@ -36,24 +36,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - image: debian:13
-            prepare: apt-get update -q && apt-get install -qy python3-venv
-            install: apt-get install -qy --no-install-recommends
-          - image: ubuntu:24.04
-            prepare: apt-get update -q && apt-get install -qy python3-venv
-            install: apt-get install -qy --no-install-recommends
-          - image: fedora:45
-            prepare: dnf install -qy python3 python3-pip
-            install: dnf install -qy
+        image:
+          - alpine:3.24
+          - alpine:3.25
+          - archlinux:latest
+          - debian:12
+          - debian:13
+          - fedora:44
+          - fedora:45
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - ubuntu:26.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: import fails, sysneeds names the package, import works
         env:
           IMAGE: ${{ matrix.image }}
-          PREPARE: ${{ matrix.prepare }}
-          INSTALL: ${{ matrix.install }}
-        run: docker run --rm -e INSTALL -v "$PWD:/src" "$IMAGE" sh -c "$PREPARE && /src/tests/e2e/run.sh"
+        run: docker run --rm -v "$PWD:/src:ro" "$IMAGE" sh /src/tests/e2e/run.sh
   action:
     runs-on: ubuntu-latest
     steps:

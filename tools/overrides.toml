@@ -5,7 +5,23 @@
 # Installed in a private directory and linked into place by update-alternatives.
 "libblas.so.3" = "libblas3"
 "liblapack.so.3" = "liblapack3"
+# libjack0 also has these, but conflicts with the default: apt would remove it and what uses it.
+"libjack.so.0" = "libjack-jackd2-0"
+"libjackserver.so.0" = "libjack-jackd2-0"
+# Each LLVM release has its own package and they conflict. These follow the distro's default.
+"libc++.so.1" = "libc++1"
+"libc++abi.so.1" = "libc++abi1"
+"libomp.so.5" = "libomp5"
 
 [ubuntu]
 "libblas.so.3" = "libblas3"
 "liblapack.so.3" = "liblapack3"
+# libjack0 also has these, but conflicts with the default: apt would remove it and what uses it.
+"libjack.so.0" = "libjack-jackd2-0"
+"libjackserver.so.0" = "libjack-jackd2-0"
+# Each LLVM release has its own package and they conflict. These follow the distro's default.
+"libc++.so.1" = "libc++1"
+"libc++abi.so.1" = "libc++abi1"
+"libomp.so.5" = "libomp5"
+# libappindicator3-1 conflicts with this one, which the desktop uses: apt would remove the desktop.
+"libappindicator3.so.1" = "libayatana-appindicator3-1"

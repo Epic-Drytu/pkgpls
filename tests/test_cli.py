@@ -32,7 +32,7 @@ def test_scan_prints_the_install_command_and_the_reason(tmp_path, capsys):
     write_elf(tmp_path / "cv2/cv2.abi3.so", ["libGL.so.1", "libc.so.6"])
     code, out, _ = run(capsys, "scan", tmp_path, "--distro", "debian:13")
     assert code == 0
-    assert "apt-get install -y --no-install-recommends libgl1\n" in out
+    assert "apt-get install -y --no-remove --no-install-recommends libgl1\n" in out
     assert re.search(r"libgl1\s+libGL\.so\.1\s+\S+/cv2/cv2\.abi3\.so", out)
 
 

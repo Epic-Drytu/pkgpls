@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import errno
 import os
+import stat
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -42,8 +44,7 @@ def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] =
         try:
             elf = read_elf(path)
         except (ElfError, OSError):
-            if not _matches(str(path), ignore):
-                result.unreadable.append(path)
+            result.unreadable.append(path)
             return
         if elf is None:
             return
@@ -61,6 +62,8 @@ def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] =
 
     for path in _files(paths, result.unreadable):
         load(path, [])
+
+    result.unreadable = [p for p in result.unreadable if not _matches(str(p), ignore)]
 
     needs: dict[str, list[Path]] = defaultdict(list)
     for path, elf, directories in queue:  # grows while bundled libraries are followed
@@ -111,10 +114,23 @@ def _files(paths: Iterable[Path], unreadable: list[Path]) -> Iterator[Path]:
         else:
             found = iter((root.resolve(),))  # an explicit link means its target
         for path in found:
-            # is_file() follows links and rejects FIFOs and devices, which could block on open.
-            if path.is_file() and path not in seen:
+            if path not in seen and _has_content(path, unreadable):
                 seen.add(path)
                 yield path
+
+
+def _has_content(path: Path, unreadable: list[Path]) -> bool:
+    """Tell regular files with content from those that could block whoever opens them."""
+    try:
+        status = path.stat()
+    except (FileNotFoundError, NotADirectoryError):  # dangling link, or deleted meanwhile
+        return False
+    except OSError as error:
+        if error.errno != errno.ELOOP:
+            unreadable.append(path)
+        return False
+    # FIFOs and devices block. So do kernel files such as /proc/kmsg, which claim to be empty.
+    return stat.S_ISREG(status.st_mode) and status.st_size > 0
 
 
 def _locate(library: str, directories: Iterable[Path], arch: str) -> Path | None:
@@ -139,7 +155,10 @@ def _origin_directories(path: Path, elf: Elf) -> list[Path]:
 
 
 def _absolute_directories(path: Path) -> list[Path]:
-    elf = read_elf(path)
+    try:
+        elf = read_elf(path)
+    except (ElfError, OSError):  # changed since the scan
+        return []
     return [Path(entry) for entry in elf.search_path if entry.startswith("/")] if elf else []
 
 

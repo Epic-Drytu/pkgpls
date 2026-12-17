@@ -63,10 +63,15 @@ def test_host_detection_without_os_release(tmp_path):
 
 
 def test_install_command():
-    assert find_distro("debian:13").install_command(["b", "a"]) == (
-        "apt-get install -y --no-install-recommends a b"
+    assert find_distro("debian:13").install_command(["b", "a"], unattended=True) == (
+        "apt-get install -y --no-remove --no-install-recommends a b"
     )
-    assert find_distro("alpine:3.25").install_command(["a"]) == "apk add --no-cache a"
+    assert find_distro("debian:13").install_command(["a"], unattended=False) == (
+        "apt-get install --no-install-recommends a"
+    )
+    assert (
+        find_distro("alpine:3.25").install_command(["a"], unattended=True) == "apk add --no-cache a"
+    )
 
 
 def test_library_directories_follow_ld_so_conf_includes(tmp_path):

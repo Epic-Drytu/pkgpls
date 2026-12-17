@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
+import os
 import sys
 from collections.abc import Mapping, Sequence
 from importlib.metadata import PackageNotFoundError, version
@@ -25,11 +27,29 @@ Needs = Mapping[str, list[Path]]
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):  # not every locale can show every path
+            stream.reconfigure(errors="backslashreplace")
     try:
-        return _run(args)
-    except (UnknownDistro, FileNotFoundError) as error:
+        code = _run(args)
+        sys.stdout.flush()
+        return code
+    except KeyboardInterrupt:
+        return 130  # what shells report for SIGINT
+    except BrokenPipeError:
+        _discard_output()
+        return 141  # and for SIGPIPE, as in `sysneeds ... | head`
+    except (UnknownDistro, OSError) as error:
         print(f"sysneeds: {error}", file=sys.stderr)
+        _discard_output()
         return 2
+
+
+def _discard_output() -> None:
+    """Keep Python from failing again when it flushes what could not be written."""
+    real = sys.__stdout__
+    if real is not None and sys.stdout is real:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), real.fileno())
 
 
 def _run(args: argparse.Namespace) -> int:
@@ -74,7 +94,10 @@ def _run(args: argparse.Namespace) -> int:
         if unknown:
             print(f"sysneeds: not packaged by {distro.id}: {' '.join(unknown)}", file=sys.stderr)
     else:
-        _print_text(distro, result, needs, packages, checking)
+        # A named distro is for a Dockerfile or script, otherwise the command is for this machine.
+        unattended = not checking and args.distro is not None
+        command = distro.install_command(packages, unattended=unattended) if packages else ""
+        _print_text(distro, result, needs, command, checking)
     # A gate must not pass on files it could not look at.
     return 1 if checking and (needs or result.unreadable) else 0
 
@@ -105,7 +128,7 @@ def _print_json(
 
 
 def _print_text(
-    distro: Distro, result: ScanResult, needs: Needs, packages: list[str], checking: bool
+    distro: Distro, result: ScanResult, needs: Needs, command: str, checking: bool
 ) -> None:
     files = f"{result.scanned} native file{'s' * (result.scanned != 1)} scanned"
     known = [(distro.packages[lib], lib, needs[lib]) for lib in needs if lib in distro.packages]
@@ -117,7 +140,7 @@ def _print_text(
         verb = "Missing" if checking else "Needed"
         print(f"{verb} on {distro.id} ({files}):\n")
         _print_table(sorted(known))
-        print(f"\n{distro.install_command(packages)}")
+        print(f"\n{command}")
     if unknown:
         blank = "\n" if known else ""
         print(f"{blank}Not packaged by {distro.id}, install from the vendor or --ignore:\n")
@@ -148,7 +171,9 @@ def _print_table(rows: Sequence[tuple[str, str, list[Path]]]) -> None:
 
 def _safe(text: str) -> str:
     """Names come from untrusted files: neutralise terminal escapes and CI log commands."""
-    return "".join(char if char.isprintable() else "\N{REPLACEMENT CHARACTER}" for char in text)
+    bad = "\N{REPLACEMENT CHARACTER}"
+    text = "".join(char if char.isprintable() else bad for char in text)
+    return text.replace("::", f"{bad}:").replace("##[", f"{bad}#[")  # GitHub Actions commands
 
 
 def _version() -> str:

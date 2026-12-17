@@ -2,7 +2,7 @@
 
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
-pip install -e . pytest pytest-cov hypothesis ruff mypy
+pip install -e . pytest pytest-cov hypothesis ruff mypy shellcheck-py
 pytest && ruff check . && ruff format --check . && mypy
 ```
 
@@ -13,7 +13,17 @@ pytest && ruff check . && ruff format --check . && mypy
 | `src/sysneeds/distro.py` | Package maps, distro detection, library directories |
 | `src/sysneeds/cli.py` | Arguments and output |
 | `tools/build_index.py` | Builds the maps from distro indexes |
-| `tests/e2e/run.sh` | Runs in clean containers in CI: import fails, install, import works |
+| `tests/test_faults.py` | Races, permissions, odd encodings, full disks, hostile files |
+| `tests/e2e/run.sh` | Runs in clean containers: import fails, install, import works, unit tests |
+| `tools/local_ci.py` | Runs all of the above on every supported distro, without Docker or GitHub |
+
+On Linux x86-64 with bubblewrap, this is the whole CI on your machine. It downloads about 460 MB of
+official images the first time:
+
+```bash
+python tools/local_ci.py                  # everything
+python tools/local_ci.py debian:13        # one distro
+```
 
 Tests build their own ELF files (`tests/elfbuilder.py`), so no compiler is needed. Write the
 failing test first.

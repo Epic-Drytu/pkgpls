@@ -1,6 +1,5 @@
 # sysneeds
 
-[![CI](https://github.com/lucas-gonzales-dev/sysneeds/actions/workflows/ci.yml/badge.svg)](https://github.com/lucas-gonzales-dev/sysneeds/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/LICENSE)
 
 **Find the system packages your project's native binaries need, on any Linux distro.**
@@ -14,7 +13,7 @@ Missing on ubuntu:24.04 (1 native file scanned):
 
   libodbc2  libodbc.so.2  .venv/lib/python3.12/site-packages/pyodbc.cpython-312-x86_64-linux-gnu.so
 
-apt-get install -y --no-install-recommends libodbc2
+apt-get install --no-install-recommends libodbc2
 ```
 
 Deploying somewhere else? Ask about that distro from the machine you are on:
@@ -46,7 +45,7 @@ The answer already exists in two places: every binary lists the libraries it nee
 publishes which package has each library. `sysneeds` joins the two.
 
 - **No container or root needed**, whichever distro you ask about.
-- **Your binaries are never run.** They are only parsed.
+- **It changes nothing.** Your binaries are parsed, never run, and the install command is only printed.
 - **Works offline.** The package maps ship with the tool.
 - **Pure Python 3.10+, no dependencies**, about 1 MB.
 
@@ -76,7 +75,7 @@ RUN pip install git+https://github.com/lucas-gonzales-dev/sysneeds \
 ### Feed a script
 
 ```bash
-apt-get install -y $(sysneeds scan .venv --distro debian:13 --format packages)
+apt-get install -y --no-remove $(sysneeds scan .venv --distro debian:13 --format packages)
 ```
 
 `--format json` adds the library and the files behind each package.
@@ -117,7 +116,7 @@ Both commands take any mix of files and directories: virtualenvs, `node_modules`
 |---|---|
 | 0 | Done. For `check`, nothing is missing |
 | 1 | `check` found missing libraries or unreadable files, or the files are built for another C library |
-| 2 | Wrong arguments |
+| 2 | Wrong arguments, or the report could not be written |
 
 ## How it works
 
@@ -128,10 +127,21 @@ Both commands take any mix of files and directories: virtualenvs, `node_modules`
 The maps are built by [`tools/build_index.py`](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/tools/build_index.py)
 from the indexes that the distros publish, and a weekly job proposes an update when they change.
 
+### What it does to your machine
+
+It opens files for reading and prints a report. It writes no files, opens no network connection and
+starts no other program. Commands for the machine you are on leave out `-y`, so that the package
+manager shows its plan first. Commands for a distro you name with `--distro` include `-y`, as they go in a
+Dockerfile, and for apt also `--no-remove`, so that it stops instead of removing a package that
+conflicts. Graphics driver libraries such as `libcuda.so.1` are reported but never tied to a package
+on Ubuntu, because the version must match your driver.
+
 ### Accuracy
 
-- The Ubuntu 24.04 map was compared with `dpkg -S` for the 954 libraries of a desktop install. 952
-  name the same package and 2 name an equivalent one (`libjack0` for `libjack-jackd2-0`).
+- The Ubuntu 24.04 map was compared with `dpkg -S` for the 1864 library files of a desktop install.
+  1863 name the same package and 1 names an equivalent one.
+- Every package in the 10 maps was looked up in its distro's repositories, and the whole cycle in
+  `tests/e2e/run.sh` passed on all 10: import fails, `sysneeds` names the package, import works.
 - On 11 PyPI packages with 815 native files, `check` finds the same missing libraries as `ldd` in 10.
   In the other, pygame, `ldd` reports 25 libraries that are inside the wheel, because it looks at
   each file alone. pygame imports fine on that machine.
