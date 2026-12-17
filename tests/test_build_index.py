@@ -1,6 +1,7 @@
 import gzip
 import io
 import json
+import plistlib
 import tarfile
 
 import pytest
@@ -57,12 +58,44 @@ def test_fedora_reads_64bit_unversioned_provides_only():
       </format></package>
       <package type="rpm"><name>libglvnd-glx</name><arch>i686</arch><format><rpm:provides>
         <rpm:entry name="libOLD.so.1"/></rpm:provides></format></package></metadata>"""
-    assert set(bi.parse_fedora(io.BytesIO(xml.encode()))) == {("libGL.so.1", "libglvnd-glx")}
+    assert set(bi.parse_rpm(io.BytesIO(xml.encode()))) == {("libGL.so.1", "libglvnd-glx")}
 
 
 def test_alpine_reads_so_provides():
     index = "P:libpq\nV:1\np:so:libpq.so.5=5.19 cmd:x=1\n\nP:nolibs\nV:1\n\n"
-    assert set(bi.parse_alpine(tgz({"APKINDEX": index}))) == {("libpq.so.5", "libpq")}
+    assert set(bi.parse_apk(tgz({"APKINDEX": index}))) == {("libpq.so.5", "libpq")}
+
+
+def test_wolfi_counts_only_the_latest_build_of_a_package():
+    index = (
+        "P:libssl3\nV:3.0-r0\nt:1\np:so:libold.so.1=1\n\n"
+        "P:glibc\nV:2.43-r1\nt:5\np:so-ver:libc.so.6=2.43\n\n"
+        "P:libssl3\nV:3.5-r0\nt:9\np:so-ver:libssl.so.3=3.5 cmd:x=1\n\n"
+    )
+    assert set(bi.parse_apk(tgz({"APKINDEX": index}))) == {
+        ("libssl.so.3", "libssl3"), ("libc.so.6", "glibc"), ("GLIBC_2.43", "glibc"),
+    }  # fmt: skip
+
+
+def test_void_reads_the_property_list(monkeypatch):
+    index = {
+        "glibc": {"pkgver": "glibc-2.41_1", "shlib-provides": ["libc.so.6"]},
+        "data": {"pkgver": "data-1_1"},
+    }
+    data = tgz({"index.plist": plistlib.dumps(index).decode()})
+    monkeypatch.setattr(bi, "_unzstd", gzip.decompress)
+    assert set(bi.parse_xbps(data)) == {("GLIBC_2.41", "glibc"), ("libc.so.6", "glibc")}
+
+
+def test_symbol_versions_are_kept_apart_from_libraries():
+    index = {
+        "liba.so.1": "a", "GLIBC_2.9": "glibc", "GLIBC_2.34": "glibc",
+        "libstdc++.so.6.0.33": "libstdc++6", "GLIBCXX_3.4.9": "libstdc++",
+    }  # fmt: skip
+    versions, packages = bi.split_versions(index, {"GLIBC": "2.36"})
+    assert versions == {"GLIBC": "2.36", "GLIBCXX": "3.4.33"}
+    assert packages == {"liba.so.1": "a", "libstdc++.so.6.0.33": "libstdc++6"}
+    assert bi.split_versions(index, {})[0]["GLIBC"] == "2.34"
 
 
 def test_arch_reads_name_from_desc_whatever_the_member_order():
@@ -86,6 +119,7 @@ def test_two_part_sonames_survive_next_to_a_shorter_link():
         ("libssl.so.3", ["aaa", "openssl-libs"], "openssl-libs"),
         ("libfoo.so.1", ["foo-dev", "zfoo-libs"], "zfoo-libs"),
         ("libq.so.1", ["bbb", "aaa"], "aaa"),
+        ("libpq.so.5", ["libpq-16", "libpq-18", "libpq-17"], "libpq-18"),
     ],
 )
 def test_ambiguous_sonames_prefer_the_library_package(soname, packages, expected):
@@ -99,8 +133,8 @@ def test_overrides_win():
 
 
 def test_output_is_reproducible(tmp_path):
-    bi.write(tmp_path / "a.gz", {"b": "1", "a": "2"})
-    bi.write(tmp_path / "b.gz", {"a": "2", "b": "1"})
+    bi.write(tmp_path / "a.gz", {}, {"b": "1", "a": "2"})
+    bi.write(tmp_path / "b.gz", {}, {"a": "2", "b": "1"})
     assert (tmp_path / "a.gz").read_bytes() == (tmp_path / "b.gz").read_bytes()
 
 
@@ -140,7 +174,7 @@ def test_graphics_driver_packages_are_never_suggested():
 
 @pytest.mark.parametrize("path", sorted(bi.DATA.glob("*.gz")), ids=lambda path: path.name)
 def test_shipped_maps_avoid_packages_that_make_apt_remove_others(path):
-    index = json.loads(gzip.decompress(path.read_bytes()))
+    index = json.loads(gzip.decompress(path.read_bytes()))["packages"]
     assert not [package for package in index.values() if bi.DRIVER.fullmatch(package)]
     if path.name.startswith(("debian", "ubuntu")):
         assert index["libjack.so.0"] == "libjack-jackd2-0"

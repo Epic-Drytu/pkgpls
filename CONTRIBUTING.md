@@ -10,6 +10,7 @@ pytest && ruff check . && ruff format --check . && mypy
 |---|---|
 | `src/sysneeds/elf.py` | Reads ELF files |
 | `src/sysneeds/scan.py` | Decides which libraries the system must provide |
+| `src/sysneeds/survey.py` | Answers for every distro at once (`find` and `where`) |
 | `src/sysneeds/distro.py` | Package maps, distro detection, library directories |
 | `src/sysneeds/cli.py` | Arguments and output |
 | `tools/build_index.py` | Builds the maps from distro indexes |
@@ -17,7 +18,7 @@ pytest && ruff check . && ruff format --check . && mypy
 | `tests/e2e/run.sh` | Runs in clean containers: import fails, install, import works, unit tests |
 | `tools/local_ci.py` | Runs all of the above on every supported distro, without Docker or GitHub |
 
-On Linux x86-64 with bubblewrap, this is the whole CI on your machine. It downloads about 460 MB of
+On Linux x86-64 with bubblewrap, this is the whole CI on your machine. It downloads about 1 GB of
 official images the first time:
 
 ```bash
@@ -39,6 +40,6 @@ failing test first.
 
 If it uses one of the known index formats, add it to `tools/distros.toml` and run the builder.
 A new family also needs a parser in `tools/build_index.py` and an install command in
-`src/sysneeds/distro.py`.
+`src/sysneeds/distro.py`. Add its image to `tools/local_ci.py` and a recipe to `tests/e2e/run.sh`.
 
 The files in `src/sysneeds/data` are generated. Do not edit them by hand.

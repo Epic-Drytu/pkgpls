@@ -1,4 +1,5 @@
 import contextlib
+import struct
 
 import pytest
 from elfbuilder import AARCH64, I386, S390X, X86_64, make_elf, write_elf
@@ -86,3 +87,21 @@ def test_absurdly_long_names_are_rejected():
     # Many entries can point at one huge string, so copying it each time would exhaust memory.
     with pytest.raises(ElfError, match="too long"):
         parse_elf(make_elf(["x" * 5000]))
+
+
+@pytest.mark.parametrize(("bits", "endian"), [(64, "<"), (32, "<"), (64, ">")])
+def test_reads_required_symbol_versions_but_not_weak_ones(bits, endian):
+    data = make_elf(
+        ["libc.so.6"], bits=bits, endian=endian,
+        versions=["GLIBC_2.2.5", "GLIBC_2.38"], weak_versions=["GLIBC_2.42"],
+    )  # fmt: skip
+    assert parse_elf(data).versions == {"GLIBC_2.2.5", "GLIBC_2.38"}
+
+
+def test_endless_version_lists_are_refused():
+    data = bytearray(make_elf(["libc.so.6"], versions=["GLIBC_2.38"]))
+    at = data.index(struct.pack("<HHIII", 1, 1, 0, 16, 0))
+    struct.pack_into("<HHIII", data, at, 1, 65535, 0, 16, 0)
+    struct.pack_into("<I", data, at + 16 + 12, 0)  # the entry links to itself
+    with pytest.raises(ElfError, match="too many"):
+        parse_elf(bytes(data))

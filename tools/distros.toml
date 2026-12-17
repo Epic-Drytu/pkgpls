@@ -1,20 +1,41 @@
 # Supported distros. To add a release, add an entry and run:
 #   python tools/build_index.py <id>
+# Formats: debian (Contents file), rpm (repository base URL), apk (APKINDEX), arch (files db),
+#   xbps (repodata).
 # Components: where to check that a package still exists, as Ubuntu's Contents keep old ones.
-# Formats: debian (Contents file), fedora (repository base URL), alpine (APKINDEX), arch (files db).
+# Versions: for indexes that do not tell the glibc version. It never changes within a release.
+
+[[distro]]
+id = "debian:11"
+versions = { GLIBC = "2.31" }
+format = "debian"
+urls = ["https://deb.debian.org/debian/dists/bullseye/main/Contents-amd64.gz"]
 
 [[distro]]
 id = "debian:12"
+versions = { GLIBC = "2.36" }
 format = "debian"
 urls = ["https://deb.debian.org/debian/dists/bookworm/main/Contents-amd64.gz"]
 
 [[distro]]
 id = "debian:13"
+versions = { GLIBC = "2.41" }
 format = "debian"
 urls = ["https://deb.debian.org/debian/dists/trixie/main/Contents-amd64.gz"]
 
 [[distro]]
+id = "ubuntu:20.04"
+versions = { GLIBC = "2.31" }
+format = "debian"
+urls = [
+  "https://archive.ubuntu.com/ubuntu/dists/focal/Contents-amd64.gz",
+  "https://archive.ubuntu.com/ubuntu/dists/focal-updates/Contents-amd64.gz",
+]
+components = ["main", "restricted", "universe", "multiverse"]
+
+[[distro]]
 id = "ubuntu:22.04"
+versions = { GLIBC = "2.35" }
 format = "debian"
 urls = [
   "https://archive.ubuntu.com/ubuntu/dists/jammy/Contents-amd64.gz",
@@ -24,6 +45,7 @@ components = ["main", "restricted", "universe", "multiverse"]
 
 [[distro]]
 id = "ubuntu:24.04"
+versions = { GLIBC = "2.39" }
 format = "debian"
 urls = [
   "https://archive.ubuntu.com/ubuntu/dists/noble/Contents-amd64.gz",
@@ -33,6 +55,7 @@ components = ["main", "restricted", "universe", "multiverse"]
 
 [[distro]]
 id = "ubuntu:26.04"
+versions = { GLIBC = "2.43" }
 format = "debian"
 urls = [
   "https://archive.ubuntu.com/ubuntu/dists/resolute/Contents-amd64.gz",
@@ -42,17 +65,17 @@ components = ["main", "restricted", "universe", "multiverse"]
 
 [[distro]]
 id = "fedora:44"
-format = "fedora"
+format = "rpm"
 urls = ["https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Everything/x86_64/os"]
 
 [[distro]]
 id = "fedora:45"
-format = "fedora"
+format = "rpm"
 urls = ["https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/os"]
 
 [[distro]]
 id = "alpine:3.24"
-format = "alpine"
+format = "apk"
 urls = [
   "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/APKINDEX.tar.gz",
   "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/APKINDEX.tar.gz",
@@ -60,7 +83,7 @@ urls = [
 
 [[distro]]
 id = "alpine:3.25"
-format = "alpine"
+format = "apk"
 urls = [
   "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/APKINDEX.tar.gz",
   "https://dl-cdn.alpinelinux.org/alpine/v3.25/community/x86_64/APKINDEX.tar.gz",
@@ -73,3 +96,74 @@ urls = [
   "https://geo.mirror.pkgbuild.com/core/os/x86_64/core.files.tar.gz",
   "https://geo.mirror.pkgbuild.com/extra/os/x86_64/extra.files.tar.gz",
 ]
+
+# Built from Rocky Linux, which has the same libraries as RHEL, AlmaLinux and CentOS Stream.
+# Only repositories that are enabled by default, so no CRB or EPEL.
+[[distro]]
+id = "rhel:8"
+format = "rpm"
+urls = [
+  "https://dl.rockylinux.org/pub/rocky/8/BaseOS/x86_64/os",
+  "https://dl.rockylinux.org/pub/rocky/8/AppStream/x86_64/os",
+]
+
+[[distro]]
+id = "rhel:9"
+format = "rpm"
+urls = [
+  "https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os",
+  "https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os",
+]
+
+[[distro]]
+id = "rhel:10"
+format = "rpm"
+urls = [
+  "https://dl.rockylinux.org/pub/rocky/10/BaseOS/x86_64/os",
+  "https://dl.rockylinux.org/pub/rocky/10/AppStream/x86_64/os",
+]
+
+[[distro]]
+id = "amazonlinux:2023"
+format = "rpm"
+urls = [
+  "https://cdn.amazonlinux.com/al2023/core/mirrors/latest/x86_64/mirror.list",
+]
+
+[[distro]]
+id = "opensuse:15.6"
+format = "rpm"
+urls = [
+  "https://download.opensuse.org/distribution/leap/15.6/repo/oss",
+]
+
+[[distro]]
+id = "opensuse:16.0"
+format = "rpm"
+urls = [
+  "https://download.opensuse.org/distribution/leap/16.0/repo/oss",
+]
+
+[[distro]]
+id = "opensuse:16.1"
+format = "rpm"
+urls = [
+  "https://download.opensuse.org/distribution/leap/16.1/repo/oss",
+]
+
+[[distro]]
+id = "tumbleweed"
+format = "rpm"
+urls = [
+  "https://download.opensuse.org/tumbleweed/repo/oss",
+]
+
+[[distro]]
+id = "wolfi"
+format = "apk"
+urls = ["https://packages.wolfi.dev/os/x86_64/APKINDEX.tar.gz"]
+
+[[distro]]
+id = "void"
+format = "xbps"
+urls = ["https://repo-default.voidlinux.org/current/x86_64-repodata"]

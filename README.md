@@ -1,22 +1,101 @@
-# sysneeds
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lucas-gonzales-dev/sysneeds/main/assets/logo-dark.svg">
+    <img alt="sysneeds" src="https://raw.githubusercontent.com/lucas-gonzales-dev/sysneeds/main/assets/logo-light.svg" width="455">
+  </picture>
+</h1>
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/LICENSE)
-
-**Find the system packages your project's native binaries need, on any Linux distro.**
+**Paste the error, get the package. On 22 Linux releases at once, without a container.**
 
 ```console
-$ python -c 'import pyodbc'
-ImportError: libodbc.so.2: cannot open shared object file: No such file or directory
+$ sysneeds find "ImportError: libGL.so.1: cannot open shared object file: No such file or directory"
+libGL.so.1
 
-$ sysneeds check .venv
-Missing on ubuntu:24.04 (1 native file scanned):
+  alpine       3.24 3.25                mesa-gl
+  amazonlinux  2023                     libglvnd-glx
+  arch                                  libglvnd
+  debian       11 12 13                 libgl1
+  fedora       44 45                    libglvnd-glx
+  opensuse     15.6 16.0 16.1           libglvnd
+  rhel         8 9 10                   libglvnd-glx
+  tumbleweed                            libglvnd
+  ubuntu       20.04 22.04 24.04 26.04  libgl1
+  void                                  libglvnd
+  wolfi                                 libglvnd
 
-  libodbc2  libodbc.so.2  .venv/lib/python3.12/site-packages/pyodbc.cpython-312-x86_64-linux-gnu.so
+On ubuntu:24.04:
 
-apt-get install --no-install-recommends libodbc2
+apt-get install --no-install-recommends libgl1
 ```
 
-Deploying somewhere else? Ask about that distro from the machine you are on:
+Better still, ask before it breaks:
+
+| Question | Command |
+|---|---|
+| What is this error asking me to install? | `sysneeds find "<error>"` |
+| Where will this program run? | `sysneeds where ./app` |
+| What goes in my Dockerfile? | `sysneeds scan .venv --distro debian:13` |
+| Is this machine or image complete? | `sysneeds check .venv` |
+
+## Install
+
+```bash
+pipx install git+https://github.com/lucas-gonzales-dev/sysneeds
+```
+
+Python 3.10 or newer, no dependencies, about 2 MB. It works offline, because the package maps ship
+with it.
+
+## Why
+
+`pip install` succeeds. The image builds. Then the first import fails in production, because a
+compiled file wants a system library that nobody mentioned. pip and npm cannot install those
+libraries, and do not tell you about them.
+
+The error names a file, not a package, and every distro names the package differently. So you search
+the web, guess, rebuild, and meet the next missing library. Coding agents do the same loop, only
+faster.
+
+Nobody needs to guess. Every binary lists what it needs, and every distro publishes which package has
+it. `sysneeds` joins the two.
+
+## Use
+
+### `where`: will it run there?
+
+`version 'GLIBC_2.38' not found` cannot be fixed by installing something, so it is better to know
+before you ship:
+
+```console
+$ sysneeds where /usr/bin/ssh   # from Ubuntu 24.04
+no     alpine:3.24       built for glibc
+no     alpine:3.25       built for glibc
+no     amazonlinux:2023  needs GLIBC_2.38, has 2.35
+maybe  arch              not packaged: libselinux.so.1
+no     debian:11         needs GLIBC_2.38, has 2.31
+no     debian:12         needs GLIBC_2.38, has 2.36
+yes    debian:13         libgssapi-krb5-2 libselinux1 libssl3t64 zlib1g
+yes    fedora:44         krb5-libs libselinux openssl-libs zlib-ng-compat
+yes    fedora:45         krb5-libs libselinux openssl3-libs zlib-ng-compat
+yes    opensuse:15.6     krb5 libopenssl3 libselinux1 libz1
+yes    opensuse:16.0     krb5 libopenssl3 libselinux1 libz1
+yes    opensuse:16.1     krb5 libopenssl3 libselinux1 libz1
+no     rhel:8            needs GLIBC_2.38, has 2.28
+no     rhel:9            needs GLIBC_2.38, has 2.35
+yes    rhel:10           krb5-libs libselinux openssl-libs zlib-ng-compat
+yes    tumbleweed        krb5 libopenssl3 libselinux1 libz1
+no     ubuntu:20.04      needs GLIBC_2.38, has 2.31
+no     ubuntu:22.04      needs GLIBC_2.38, has 2.35
+yes    ubuntu:24.04      libgssapi-krb5-2 libselinux1 libssl3t64 zlib1g
+yes    ubuntu:26.04      libgssapi-krb5-2 libselinux1 libssl3t64 zlib1g
+yes    void              libcrypto3 libselinux mit-krb5-libs zlib
+yes    wolfi             krb5-libs libcrypto3 libselinux zlib
+```
+
+`yes` comes with the packages to install, `no` with the reason, and `maybe` with the libraries that
+the distro does not package.
+
+### `scan`: what does that distro need?
 
 ```console
 $ sysneeds scan .venv --distro fedora:45
@@ -29,40 +108,18 @@ Needed on fedora:45 (1 native file scanned):
 dnf install -y libgcc libstdc++ unixODBC
 ```
 
-## The gap it fills
-
-pip, npm and release archives ship compiled code that links to system libraries, but they cannot
-install those libraries or tell you about them. The install succeeds and the program fails when it
-first loads the module, often in a slim container image that lacks what your laptop has.
-
-The library name in the error is not a package name, and each distro has its own: `libodbc.so.2` is
-in `libodbc2` on Debian, `unixODBC` on Fedora and `unixodbc` on Arch. Projects that meet this often
-end up maintaining the list by hand. Playwright, for one, keeps
-[a table of over a thousand lines](https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/registry/nativeDeps.ts)
-for Ubuntu and Debian.
-
-The answer already exists in two places: every binary lists the libraries it needs, and every distro
-publishes which package has each library. `sysneeds` joins the two.
-
-- **No container or root needed**, whichever distro you ask about.
-- **It changes nothing.** Your binaries are parsed, never run, and the install command is only printed.
-- **Works offline.** The package maps ship with the tool.
-- **Pure Python 3.10+, no dependencies**, about 1 MB.
-
-## Install
+In a script, take only the names:
 
 ```bash
-pipx install git+https://github.com/lucas-gonzales-dev/sysneeds
+apt-get install -y --no-remove $(sysneeds scan .venv --distro debian:13 --format packages)
 ```
 
-Supported targets: Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04, Fedora 44 and 45, Alpine 3.24
-and 3.25, and Arch.
+A directory includes plugins that you may never use. Point at one file to follow only what it loads:
+an application that imports `QtWidgets` needs 12 packages on Debian 13, against 72 for all of PyQt6.
 
-## Usage
+### `check`: stop a broken image at build time
 
-### Stop a broken image at build time
-
-`check` looks at the system it runs on and exits 1 when a library is missing:
+It looks at the system it runs on and exits 1 when something is missing:
 
 ```dockerfile
 FROM python:3.13-slim
@@ -70,24 +127,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends git libodbc2
 RUN pip install pyodbc
 RUN pip install git+https://github.com/lucas-gonzales-dev/sysneeds \
  && sysneeds check /usr/local/lib/python3.13/site-packages
-```
-
-### Feed a script
-
-```bash
-apt-get install -y --no-remove $(sysneeds scan .venv --distro debian:13 --format packages)
-```
-
-`--format json` adds the library and the files behind each package.
-
-### List only what you load
-
-Scanning a directory includes plugins you may never use. Point at one file, and `sysneeds` follows
-only the libraries that file loads. An application that imports `QtWidgets` needs 12 packages on
-Debian 13, against 72 for all of PyQt6:
-
-```bash
-sysneeds scan .venv/lib/python3.12/site-packages/PyQt6/QtWidgets.abi3.so --distro debian:13
 ```
 
 ### GitHub Actions
@@ -101,50 +140,77 @@ The report also goes to the job summary:
     distro: debian:13
 ```
 
+### Coding agents
+
+Agents write package names from memory, and a name that is right for one distro fails on the next. Put
+this in your `AGENTS.md` or `CLAUDE.md`:
+
+```markdown
+When a shared library or a GLIBC version is missing, do not guess the package. Run
+`sysneeds find "<error>"`. Before you write the system packages of a Dockerfile, run
+`sysneeds scan <virtualenv or binary> --distro <base image> --format json`.
+```
+
 ### Reference
 
-Both commands take any mix of files and directories: virtualenvs, `node_modules`, unpacked releases.
+Files and directories can be mixed: virtualenvs, `node_modules`, unpacked releases.
 
-| Option | Meaning |
-|---|---|
-| `--distro NAME[:VERSION]` | Target of `scan`. Without a version, the newest. Default: this system |
-| `--arch ARCH` | Target CPU of `scan`, as printed by `uname -m`. Default: this system |
-| `--ignore GLOB` | Skip matching libraries or files, for example `--ignore 'libcuda*'`. Repeatable |
-| `--format text\|packages\|json` | Output format |
+| Option | Commands | Meaning |
+|---|---|---|
+| `--distro NAME[:VERSION]` | `find` `scan` | One target. Without a version, the newest |
+| `--arch ARCH` | `where` `scan` | Target CPU, as printed by `uname -m`. Default: this system |
+| `--ignore GLOB` | `where` `scan` `check` | Skip matching libraries or files. Repeatable |
+| `--format text\|json` | all | `scan` and `check` also have `packages` |
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Done. For `check`, nothing is missing |
-| 1 | `check` found missing libraries or unreadable files, or the files are built for another C library |
+| 0 | The answer is good: found, it can run, nothing is missing |
+| 1 | It is not: a name nobody packages, a release too old, something missing or unreadable |
 | 2 | Wrong arguments, or the report could not be written |
 
-## How it works
+## Distros
 
-1. Find the ELF files and read the libraries each one declares (`DT_NEEDED`).
-2. Set aside the libraries that come with your project, and the C library itself.
-3. Look up the rest in a map from library to package. `check` first drops those the system has.
+| | Releases |
+|---|---|
+| Debian | 11, 12, 13 |
+| Ubuntu | 20.04, 22.04, 24.04, 26.04 |
+| Fedora | 44, 45 |
+| RHEL, Rocky, AlmaLinux, CentOS Stream, Oracle | 8, 9, 10 |
+| Amazon Linux | 2023 |
+| openSUSE | Leap 15.6, 16.0, 16.1 and Tumbleweed |
+| Alpine | 3.24, 3.25 |
+| Arch, Void (glibc), Wolfi and Chainguard | rolling |
 
-The maps are built by [`tools/build_index.py`](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/tools/build_index.py)
-from the indexes that the distros publish, and a weekly job proposes an update when they change.
+Linux Mint, Pop!\_OS, Manjaro and other derivatives are recognised by the base they declare. The RHEL
+maps only use the repositories that are enabled by default, so not CRB or EPEL. The kernel version
+does not matter, because these libraries do not depend on it.
 
-### What it does to your machine
+Yours is missing? [It is often a few lines](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/CONTRIBUTING.md#a-distro-is-missing).
 
-It opens files for reading and prints a report. It writes no files, opens no network connection and
-starts no other program. Commands for the machine you are on leave out `-y`, so that the package
-manager shows its plan first. Commands for a distro you name with `--distro` include `-y`, as they go in a
-Dockerfile, and for apt also `--no-remove`, so that it stops instead of removing a package that
-conflicts. Graphics driver libraries such as `libcuda.so.1` are reported but never tied to a package
-on Ubuntu, because the version must match your driver.
+## Can I trust the answer?
 
-### Accuracy
+It was compared with the systems themselves:
 
-- The Ubuntu 24.04 map was compared with `dpkg -S` for the 1864 library files of a desktop install.
-  1863 name the same package and 1 names an equivalent one.
-- Every package in the 10 maps was looked up in its distro's repositories, and the whole cycle in
-  `tests/e2e/run.sh` passed on all 10: import fails, `sysneeds` names the package, import works.
+- **The loader.** For 1116 programs on 8 distros, `sysneeds` and the real dynamic loader gave the same
+  verdict on GLIBC and GLIBCXX versions 8928 times out of 8928.
+- **The package manager.** On an Ubuntu 24.04 desktop, 1863 of 1864 library files map to the package
+  that `dpkg -S` names, and 1 to an equivalent one.
+- **The whole cycle.** In clean images of 19 releases: an import fails, `sysneeds` names the package,
+  it is installed, the import works. Debian 11, Ubuntu 20.04 and openSUSE 16.1 only have the maps.
 - On 11 PyPI packages with 815 native files, `check` finds the same missing libraries as `ldd` in 10.
   In the other, pygame, `ldd` reports 25 libraries that are inside the wheel, because it looks at
   each file alone. pygame imports fine on that machine.
+
+### What it does to your machine
+
+Nothing. It opens files for reading and prints a report. It writes no files, opens no network
+connection and never runs your binaries.
+
+The commands it prints are careful too. For the machine you are on they leave out `-y`, so that you
+see the plan first. For a distro you name, apt gets `--no-remove`, so that it stops instead of
+removing a package that conflicts. This is not theoretical: on Ubuntu, installing the obvious package
+for `libappindicator3.so.1` with `-y` removes the desktop. `sysneeds` names the other one. It also
+never names a fixed version of the NVIDIA driver.
 
 ### Speed
 
@@ -164,26 +230,17 @@ Median of 5 runs on a 2-core machine, against running `ldd` on each native file:
 - **Libraries opened with `dlopen` are invisible**, because the file does not declare them. This
   includes most uses of `ctypes` and `cffi`, and many GPU stacks. A clean result is not a proof.
 - **Any library found among the scanned files counts as bundled.** Scan one environment at a time.
-- **Alpine needs files built for musl.** Given an environment installed on Debian, `sysneeds` says
-  that it cannot run there instead of listing packages.
 - **The maps come from x86-64 indexes.** Package names are nearly always the same on other CPUs.
-- **Symbol versions are not compared.** For `GLIBC_2.38 not found`, see
-  [bincompat](https://github.com/alexander-src/bincompat).
-
-## Related tools
-
-- `ldd` with `apt-file`, `dnf provides` or `pacman -F` answers the same question by hand, one library
-  at a time, for the distro you are on.
-- [auditwheel](https://github.com/pypa/auditwheel) is for publishing wheels: it bundles libraries so
-  that users do not need them.
+- **Only GLIBC and GLIBCXX versions are compared**, not those of other libraries.
+- **NixOS and Gentoo are not covered.** They do not map a library to one installable package.
 
 ## Contributing
 
-A wrong package name is a one-line fix, and a new release of a known distro is a few lines. See
-[CONTRIBUTING.md](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/CONTRIBUTING.md), or
-[open an issue](https://github.com/lucas-gonzales-dev/sysneeds/issues/new/choose) with the output
-you got.
+The most useful report is a wrong answer: [tell us what you ran and what you got](https://github.com/lucas-gonzales-dev/sysneeds/issues/new/choose).
+A wrong package name is a one-line fix, and [CONTRIBUTING.md](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/CONTRIBUTING.md) shows
+how to run the whole test suite on every distro from a laptop, without Docker.
 
-## License
+Related: [auditwheel](https://github.com/pypa/auditwheel) bundles libraries into wheels you publish.
+`apt-file`, `dnf provides` and `pkgfile` answer for the distro you are on.
 
 [MIT](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/LICENSE)

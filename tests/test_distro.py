@@ -5,13 +5,32 @@ import pytest
 from elfbuilder import I386, write_elf
 
 from sysneeds import distro
-from sysneeds.distro import UnknownDistro, find_distro, host_distro_id, library_directories
+from sysneeds.distro import (
+    UnknownDistro,
+    find_distro,
+    host_distro_id,
+    host_versions,
+    library_directories,
+)
 
 
 @pytest.fixture(autouse=True)
 def indexes(tmp_path, monkeypatch):
-    for name in ("debian-12", "debian-13", "alpine-3.9", "alpine-3.25", "arch", "ubuntu-24.04"):
-        body = json.dumps({"libGL.so.1": f"gl-{name}", "libnsl.so.1": "libc6"}).encode()
+    for name in (
+        "debian-12",
+        "debian-13",
+        "alpine-3.9",
+        "alpine-3.25",
+        "arch",
+        "ubuntu-24.04",
+        "rhel-9",
+    ):
+        body = json.dumps(
+            {
+                "packages": {"libGL.so.1": f"gl-{name}", "libnsl.so.1": "libc6"},
+                "versions": {"GLIBC": "2.36"},
+            }
+        ).encode()
         (tmp_path / f"{name}.json.gz").write_bytes(gzip.compress(body))
     monkeypatch.setattr(distro, "DATA", tmp_path)
 
@@ -26,6 +45,23 @@ def test_exact_release():
 def test_no_version_means_newest_release_compared_numerically():
     assert find_distro("alpine").id == "alpine:3.25"
     assert find_distro("arch").id == "arch"
+
+
+def test_other_names_for_the_same_packages():
+    assert find_distro("rockylinux:9").id == "rhel:9"
+    assert find_distro("almalinux:9.8").id == "rhel:9"
+
+
+def test_every_supported_distro_has_an_install_command(monkeypatch):
+    monkeypatch.undo()
+    for name in distro.supported():
+        command = find_distro(name).install_command(["x"], unattended=True)
+        assert command.endswith(" x") and "{" not in command
+
+
+def test_host_versions_come_from_the_libraries(tmp_path):
+    (tmp_path / "libc.so.6").write_bytes(b"x\0GLIBC_2.9\0GLIBC_2.35\0GLIBC_PRIVATE\0GLIBC_2.4\0")
+    assert host_versions([tmp_path / "missing", tmp_path]) == {"GLIBC": "2.35"}
 
 
 def test_point_release_matches_its_series():
@@ -48,6 +84,11 @@ def test_unknown_distro_lists_the_alternatives(name):
         ("ID=manjaro\nID_LIKE=arch\nVERSION_ID=26\n", "arch"),
         ('ID=pop\nID_LIKE="ubuntu debian"\nVERSION_ID="24.04"\n', "ubuntu:24.04"),
         ('ID=linuxmint\nID_LIKE="ubuntu debian"\nVERSION_ID="22"\n', None),
+        (
+            'ID=linuxmint\nID_LIKE="ubuntu debian"\nVERSION_ID="22"\nUBUNTU_CODENAME=noble\n',
+            "ubuntu:24.04",
+        ),
+        ('ID="rocky"\nID_LIKE="rhel centos fedora"\nVERSION_ID="9.8"\n', "rhel:9.8"),
         ("ID=gentoo\n", None),
         ("", None),
     ],

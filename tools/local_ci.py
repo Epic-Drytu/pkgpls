@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -19,8 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 CACHE = ROOT / ".local-ci"
-REGISTRY = "https://registry-1.docker.io/v2/library"
-TOKEN = "https://auth.docker.io/token?service=registry.docker.io&scope=repository:library/{}:pull"
+DOCKER_HUB = "https://auth.docker.io/token?service=registry.docker.io"
 MANIFESTS = ", ".join(
     f"application/vnd.{kind}+json"
     for kind in (
@@ -31,8 +31,11 @@ MANIFESTS = ", ".join(
     )
 )
 IMAGES = (
-    "alpine:3.24", "alpine:3.25", "archlinux:latest", "debian:12", "debian:13",
-    "fedora:44", "fedora:45", "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04",
+    "almalinux:8", "almalinux:9", "almalinux:10", "alpine:3.24", "alpine:3.25",
+    "amazonlinux:2023", "archlinux:latest", "debian:12", "debian:13", "fedora:44", "fedora:45",
+    "opensuse/leap:15.6", "opensuse/leap:16.0", "opensuse/tumbleweed:latest",
+    "ubuntu:22.04", "ubuntu:24.04", "ubuntu:26.04",
+    "cgr.dev/chainguard/wolfi-base:latest", "ghcr.io/void-linux/void-glibc-full:latest",
 )  # fmt: skip
 CHECKS = (
     ("ruff", "check", "."),
@@ -44,10 +47,9 @@ CHECKS = (
 
 
 def fetch(url: str, token: str = "") -> bytes:
-    headers = {"Accept": MANIFESTS}
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-    request = urllib.request.Request(url, headers=headers)
+    request = urllib.request.Request(url, headers={"Accept": MANIFESTS})
+    if token:  # only for the registry, not for the storage it redirects to
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     with urllib.request.urlopen(request, timeout=120) as response:
         data: bytes = response.read()
     return data
@@ -55,23 +57,30 @@ def fetch(url: str, token: str = "") -> bytes:
 
 def layers(image: str) -> list[Path]:
     """Download the image once, checking every layer against its digest."""
-    name, tag = image.split(":")
-    folder = CACHE / f"{name}-{tag}"
+    folder = CACHE / re.sub(r"[:/]", "-", image)
     if not folder.exists():
-        token = json.loads(fetch(TOKEN.format(name)))["token"]
-        manifest = json.loads(fetch(f"{REGISTRY}/{name}/manifests/{tag}", token))
+        name, tag = image.rsplit(":", 1)
+        registry, _, path = name.partition("/")
+        if "." in registry:
+            login, name = f"https://{registry}/token?service={registry}", path
+        else:  # Docker Hub keeps the official images under library/
+            login, registry = DOCKER_HUB, "registry-1.docker.io"
+            name = name if path else f"library/{name}"
+        api = f"https://{registry}/v2/{name}"
+        token = json.loads(fetch(f"{login}&scope=repository:{name}:pull"))["token"]
+        manifest = json.loads(fetch(f"{api}/manifests/{tag}", token))
         if "manifests" in manifest:
             digest = next(
                 entry["digest"]
                 for entry in manifest["manifests"]
                 if entry["platform"]["architecture"] == "amd64"
             )
-            manifest = json.loads(fetch(f"{REGISTRY}/{name}/manifests/{digest}", token))
+            manifest = json.loads(fetch(f"{api}/manifests/{digest}", token))
         partial = folder.with_suffix(".partial")
         shutil.rmtree(partial, ignore_errors=True)
         partial.mkdir(parents=True)
         for index, layer in enumerate(manifest["layers"]):
-            data = fetch(f"{REGISTRY}/{name}/blobs/{layer['digest']}", token)
+            data = fetch(f"{api}/blobs/{layer['digest']}", token)
             if f"sha256:{hashlib.sha256(data).hexdigest()}" != layer["digest"]:
                 raise SystemExit(f"{image}: layer {index} does not match its digest")
             (partial / f"{index}.tar").write_bytes(data)

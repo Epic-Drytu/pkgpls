@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import os
+import re
 import stat
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -18,11 +19,22 @@ _GLIBC = {
     "libresolv.so.2", "libanl.so.1", "libmvec.so.1",
 }  # fmt: skip
 
+_SYMBOL_VERSION = re.compile(r"(GLIBC|GLIBCXX)_(\d+(?:\.\d+)+)")
+_NAMED_VERSIONS = {"GLIBC_ABI_DT_RELR": "GLIBC_2.36"}  # the release that introduced it
+
+Version = tuple[int, ...]
+
+
+def parse_version(text: str) -> Version:
+    return tuple(int(part) for part in text.split("."))
+
 
 @dataclass
 class ScanResult:
     needs: dict[str, list[Path]] = field(default_factory=dict)
     """Library name -> files that need it, for libraries not found among the scanned files."""
+    versions: dict[str, dict[Path, str]] = field(default_factory=dict)
+    """GLIBC or GLIBCXX -> file -> newest version of it that the file needs."""
     scanned: int = 0
     skipped_arch: int = 0
     skipped_libc: int = 0
@@ -70,6 +82,8 @@ def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] =
         result.scanned += 1
         if _matches(str(path), ignore):
             continue
+        for family, version in _newest_versions(elf).items():
+            result.versions.setdefault(family, {})[path] = version
         for library in elf.needed:
             if library in bundled or _is_libc(library) or _matches(library, ignore):
                 continue
@@ -79,10 +93,37 @@ def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] =
                 load(found.resolve(), directories)
             else:
                 needs[library].append(path)
+    if "libstdc++.so.6" in bundled:
+        result.versions.pop("GLIBCXX", None)
     result.needs = {
         library: sorted(needs[library]) for library in sorted(needs) if library not in bundled
     }
     return result
+
+
+def _newest_versions(elf: Elf) -> dict[str, str]:
+    newest: dict[str, str] = {}
+    for name in elf.versions:
+        match = _SYMBOL_VERSION.fullmatch(_NAMED_VERSIONS.get(name, name))
+        if match:
+            family, version = match.groups()
+            if parse_version(version) > parse_version(newest.get(family, "0")):
+                newest[family] = version
+    return newest
+
+
+def find_too_new(
+    versions: Mapping[str, Mapping[Path, str]], provided: Mapping[str, str]
+) -> dict[str, list[Path]]:
+    """Symbol versions, such as GLIBC_2.38, that are newer than what a system provides."""
+    too_new: dict[str, list[Path]] = defaultdict(list)
+    for family, files in versions.items():
+        if family in provided:
+            limit = parse_version(provided[family])
+            for path, version in files.items():
+                if parse_version(version) > limit:
+                    too_new[f"{family}_{version}"].append(path)
+    return {name: sorted(too_new[name]) for name in sorted(too_new)}
 
 
 def find_missing(

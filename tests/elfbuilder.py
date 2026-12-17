@@ -19,6 +19,8 @@ def make_elf(
     endian: str = "<",
     dynamic: bool = True,
     vaddr: int = 0x1000,
+    versions: list[str] | None = None,
+    weak_versions: list[str] | None = None,
 ) -> bytes:
     strtab = bytearray(b"\0")
 
@@ -32,7 +34,14 @@ def make_elf(
 
     ehsize, phsize, word = (64, 56, "Q") if bits == 64 else (52, 32, "I")
     str_off = ehsize + 2 * phsize
-    dyn_off = str_off + len(strtab)
+    wanted = [(add(v), 0) for v in versions or []] + [(add(v), 2) for v in weak_versions or []]
+    ver_off = str_off + len(strtab)
+    verneed = struct.pack(endian + "HHIII", 1, len(wanted), 0, 16, 0) if wanted else b""
+    for index, (name, flags) in enumerate(wanted):
+        verneed += struct.pack(endian + "IHHII", 0, flags, index + 2, name, 16)
+    if wanted:
+        tags += [(0x6FFFFFFE, vaddr + ver_off), (0x6FFFFFFF, 1)]
+    dyn_off = ver_off + len(verneed)
     tags += [(5, vaddr + str_off), (10, len(strtab)), (0, 0)]
     dyn = b"".join(struct.pack(endian + word * 2, *tag) for tag in tags)
     total = dyn_off + len(dyn)
@@ -50,7 +59,7 @@ def make_elf(
         3, machine, 1, 0, ehsize, 0, 0, ehsize, phsize, 2 if dynamic else 1, 0, 0, 0,
     )  # fmt: skip
     second = phdr(2, dyn_off, len(dyn)) if dynamic else bytes(phsize)
-    return header + phdr(1, 0, total) + second + bytes(strtab) + dyn
+    return header + phdr(1, 0, total) + second + bytes(strtab) + verneed + dyn
 
 
 def write_elf(path: Path, needed: list[str] | None = None, **options: object) -> Path:

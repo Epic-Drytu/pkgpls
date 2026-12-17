@@ -7,12 +7,14 @@ import gzip
 import json
 import os
 import platform
+import re
 import sys
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .elf import ElfError, read_elf
+from .scan import parse_version
 
 DATA = Path(__file__).parent / "data"
 
@@ -23,6 +25,35 @@ _INSTALL = {
     "fedora": "dnf install {-y}",
     "alpine": "apk add --no-cache",
     "arch": "pacman -S {--noconfirm}",
+    "rhel": "dnf install {-y}",
+    "amazonlinux": "dnf install {-y}",
+    "opensuse": "zypper install {-y} --no-recommends",
+    "tumbleweed": "zypper install {-y} --no-recommends",
+    "wolfi": "apk add --no-cache",
+    "void": "xbps-install -S {-y}",
+}
+# Other names for the same packages: IDs from os-release, and names of container images.
+_ALIASES = {
+    "rocky": "rhel",
+    "rockylinux": "rhel",
+    "almalinux": "rhel",
+    "centos": "rhel",
+    "ol": "rhel",
+    "amzn": "amazonlinux",
+    "archlinux": "arch",
+    "opensuse-leap": "opensuse",
+    "opensuse-tumbleweed": "tumbleweed",
+    "chainguard": "wolfi",
+}
+# Derivatives such as Linux Mint have their own version numbers, but name the base they use.
+_CODENAMES = {
+    "bullseye": "debian:11",
+    "bookworm": "debian:12",
+    "trixie": "debian:13",
+    "focal": "ubuntu:20.04",
+    "jammy": "ubuntu:22.04",
+    "noble": "ubuntu:24.04",
+    "resolute": "ubuntu:26.04",
 }
 _LIBC_PACKAGES = frozenset({"libc6", "glibc", "musl"})
 
@@ -35,6 +66,8 @@ class UnknownDistro(ValueError):
 class Distro:
     id: str
     packages: Mapping[str, str]
+    versions: Mapping[str, str] = field(default_factory=dict)
+    """Newest GLIBC and GLIBCXX symbol versions, for example {"GLIBC": "2.36"}."""
 
     @property
     def name(self) -> str:
@@ -63,13 +96,14 @@ def supported() -> list[str]:
 def find_distro(wanted: str) -> Distro:
     """Accept "debian:13", a point release such as "debian:13.2", or "debian" for the newest."""
     name, _, version = wanted.partition(":")
+    name = _ALIASES.get(name, name)
     for candidate in reversed(supported()):
         candidate_name, _, release = candidate.partition(":")
         if name == candidate_name and (
             not version or version == release or version.startswith(release + ".")
         ):
             path = DATA / f"{candidate.replace(':', '-')}.json.gz"
-            return Distro(candidate, json.loads(gzip.decompress(path.read_bytes())))
+            return Distro(candidate, **json.loads(gzip.decompress(path.read_bytes())))
     raise UnknownDistro(f"unknown distro {wanted!r}, choose from: {', '.join(supported())}")
 
 
@@ -93,11 +127,32 @@ def host_distro_id(path: Path = Path("/etc/os-release")) -> str | None:
     version = fields.get("VERSION_ID", "")
     releases = supported()
     for name in [fields.get("ID", ""), *fields.get("ID_LIKE", "").split()]:
+        name = _ALIASES.get(name, name)
         if name in releases:  # rolling release
             return name
         if any(version == r or version.startswith(r + ".") for r in _versions(name, releases)):
             return f"{name}:{version}"
-    return None
+    codenames = (fields.get(f"{base}_CODENAME", "") for base in ("UBUNTU", "DEBIAN"))
+    return next((_CODENAMES[code] for code in codenames if code in _CODENAMES), None)
+
+
+def host_versions(directories: Iterable[Path]) -> dict[str, str]:
+    """The newest GLIBC and GLIBCXX symbol versions that this machine's libraries define.
+
+    Read from the files, because RHEL 9 calls itself glibc 2.34 and also has GLIBC_2.35.
+    """
+    versions: dict[str, str] = {}
+    for directory in directories:
+        for family, library in (("GLIBC", "libc.so.6"), ("GLIBCXX", "libstdc++.so.6")):
+            if family not in versions:
+                names = rf"\0{family}_(\d+(?:\.\d+)+)(?=\0)".encode()
+                try:
+                    found = re.findall(names, (directory / library).read_bytes())
+                except OSError:
+                    continue
+                if found:
+                    versions[family] = max((v.decode() for v in found), key=parse_version)
+    return versions
 
 
 def _versions(name: str, releases: list[str]) -> list[str]:

@@ -25,3 +25,23 @@
 "libomp.so.5" = "libomp5"
 # libappindicator3-1 conflicts with this one, which the desktop uses: apt would remove the desktop.
 "libappindicator3.so.1" = "libayatana-appindicator3-1"
+
+[rhel]
+# The base images come with libcurl-minimal, and dnf refuses to install libcurl next to it.
+"libcurl.so.4" = "libcurl-minimal"
+
+[amazonlinux]
+"libcurl.so.4" = "libcurl-minimal"
+
+[tumbleweed]
+# primus is a wrapper for laptops with two graphics cards.
+"libGL.so.1" = "libglvnd"
+
+[wolfi]
+# The mariadb package is the server.
+"libmariadb.so.3" = "mariadb-connector-c"
+
+[void]
+# apulse only imitates PulseAudio, and several applications carry a private libvulkan.
+"libpulse.so.0" = "libpulseaudio"
+"libvulkan.so.1" = "vulkan-loader"

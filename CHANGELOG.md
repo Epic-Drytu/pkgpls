@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+- `sysneeds find` names the package behind a library or a pasted error, on every distro.
+- `sysneeds where` tells which distros can run a program, and why not.
+- `scan` and `check` fail when a file needs a newer GLIBC or GLIBCXX than the system has.
+- New distros: RHEL, Rocky, AlmaLinux and CentOS Stream 8 to 10, Amazon Linux 2023, openSUSE Leap
+  and Tumbleweed, Void, Wolfi, Debian 11 and Ubuntu 20.04. Derivatives such as Linux Mint are
+  recognised by the base they declare.
 
 - Files that change, shrink or vanish during a scan no longer stop it.
 - Forbidden paths, system files that are not UTF-8, narrow terminal encodings, closed pipes, full

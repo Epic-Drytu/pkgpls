@@ -15,7 +15,9 @@ def fake_system(tmp_path_factory, monkeypatch):
     data = tmp_path_factory.mktemp("data")
     for name, package in (("debian-13", "libgl1"), ("alpine-3.25", "mesa-gl")):
         index = {"libGL.so.1": package, "libnsl.so.1": "libc6", "libX.so.1": package}
-        (data / f"{name}.json.gz").write_bytes(gzip.compress(json.dumps(index).encode()))
+        (data / f"{name}.json.gz").write_bytes(
+            gzip.compress(json.dumps({"packages": index, "versions": {}}).encode())
+        )
     monkeypatch.setattr(distro, "DATA", data)
     monkeypatch.setattr(cli, "host_distro_id", lambda: "debian:13")
     monkeypatch.setattr(cli, "library_directories", lambda: [])
@@ -60,6 +62,7 @@ def test_json_format(tmp_path, capsys):
             {"library": "libGL.so.1", "package": "libgl1", "needed_by": [str(tmp_path / "x.so")]},
             {"library": "libcuda.so.1", "package": None, "needed_by": [str(tmp_path / "x.so")]},
         ],
+        "too_new": [],
         "skipped": {"other_arch": 0, "other_libc": 0, "unreadable": 0},
     }
 

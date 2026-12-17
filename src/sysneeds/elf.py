@@ -12,6 +12,8 @@ _MAGIC = b"\x7fELF"
 _PT_LOAD, _PT_DYNAMIC = 1, 2
 _DT_NULL, _DT_NEEDED, _DT_STRTAB, _DT_STRSZ = 0, 1, 5, 10
 _DT_SONAME, _DT_RPATH, _DT_RUNPATH = 14, 15, 29
+_DT_VERNEED, _DT_VERNEEDNUM = 0x6FFFFFFE, 0x6FFFFFFF
+_VER_FLG_WEAK = 2
 
 _MAX_STRING = 4096  # PATH_MAX: the loader could not open anything longer
 _MAX_TAGS = 4096  # the largest real libraries have a few hundred
@@ -44,6 +46,8 @@ class Elf:
     needed: tuple[str, ...] = ()
     soname: str | None = None
     search_path: tuple[str, ...] = ()
+    versions: frozenset[str] = frozenset()
+    """Symbol versions the loader insists on, such as GLIBC_2.38."""
 
 
 def read_elf(path: Path) -> Elf | None:
@@ -100,7 +104,8 @@ def _parse(read: Read) -> Elf:
     tags = _dynamic_tags(read, dynamic, order + ("qQ" if is64 else "iI"))
     if not any(tag in (_DT_NEEDED, _DT_SONAME, _DT_RPATH, _DT_RUNPATH) for tag, _ in tags):
         return Elf(arch)
-    table, table_size = _string_table(dict(tags), loads)
+    values = dict(tags)
+    table, table_size = _file_offset(values.get(_DT_STRTAB), loads), values.get(_DT_STRSZ, 0)
 
     def text(offset: int) -> str:
         if offset >= table_size:
@@ -123,6 +128,17 @@ def _parse(read: Read) -> Elf:
         needed=tuple(text(value) for tag, value in tags if tag == _DT_NEEDED),
         soname=first(_DT_SONAME),
         search_path=tuple(part for part in search.split(":") if part),
+        versions=frozenset(
+            text(name)
+            for name in _version_names(
+                read,
+                _file_offset(values[_DT_VERNEED], loads),
+                min(values.get(_DT_VERNEEDNUM, 0), _MAX_TAGS),
+                order,
+            )
+        )
+        if _DT_VERNEED in values
+        else frozenset(),
     )
 
 
@@ -147,12 +163,27 @@ def _dynamic_tags(read: Read, segment: tuple[int, int], layout: str) -> list[tup
     return tags
 
 
-def _string_table(tags: dict[int, int], loads: list[tuple[int, int, int]]) -> tuple[int, int]:
-    """Where the string table is in the file, and its size."""
-    address, size = tags.get(_DT_STRTAB), tags.get(_DT_STRSZ)
-    if address is None or size is None:
+def _file_offset(address: int | None, loads: list[tuple[int, int, int]]) -> int:
+    if address is None:
         raise ElfError("dynamic section has no string table")
     for vaddr, offset, length in loads:
         if vaddr <= address < vaddr + length:
-            return offset + address - vaddr, size
-    raise ElfError("string table is not mapped by any segment")
+            return offset + address - vaddr
+    raise ElfError("dynamic section points outside the file")
+
+
+def _version_names(read: Read, at: int, count: int, order: str) -> Iterator[int]:
+    """String table offsets of the required symbol versions."""
+    budget = _MAX_TAGS  # entries form linked lists, which a crafted file can make endless
+    for _ in range(count):
+        _, entries, _, first, following = struct.unpack(order + "HHIII", read(at, 16))
+        entry = at + first
+        for _ in range(entries):
+            budget -= 1
+            if not budget:
+                raise ElfError("too many symbol versions")
+            _, flags, _, name, skip = struct.unpack(order + "IHHII", read(entry, 16))
+            if not flags & _VER_FLG_WEAK:
+                yield name
+            entry += skip
+        at += following

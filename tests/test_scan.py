@@ -3,7 +3,7 @@ import os
 import pytest
 from elfbuilder import AARCH64, write_elf
 
-from sysneeds.scan import find_missing, scan
+from sysneeds.scan import find_missing, find_too_new, scan
 
 
 def test_reports_external_libraries_and_who_needs_them(tmp_path):
@@ -143,3 +143,20 @@ def test_ignored_files_may_be_corrupt(tmp_path):
     (tmp_path / "fixture.so").write_bytes(b"\x7fELF\x02\x01")
     result = scan([tmp_path], arch="x86_64", libc="glibc", ignore=["*/fixture.so"])
     assert result.unreadable == []
+
+
+def test_keeps_the_newest_symbol_version_of_each_file(tmp_path):
+    new = write_elf(tmp_path / "new", ["libc.so.6"], versions=["GLIBC_2.9", "GLIBC_2.38"])
+    old = write_elf(tmp_path / "old", ["libc.so.6"], versions=["GLIBC_2.17", "GLIBC_PRIVATE"])
+    relr = write_elf(tmp_path / "relr", ["libc.so.6"], versions=["GLIBC_ABI_DT_RELR"])
+    versions = scan([tmp_path], arch="x86_64", libc="glibc").versions
+    assert versions == {"GLIBC": {new: "2.38", old: "2.17", relr: "2.36"}}
+    assert find_too_new(versions, {"GLIBC": "2.36"}) == {"GLIBC_2.38": [new]}
+    assert find_too_new(versions, {}) == {}
+
+
+def test_a_bundled_libstdcxx_brings_its_own_versions(tmp_path):
+    write_elf(tmp_path / "app", ["libstdc++.so.6"], versions=["GLIBCXX_3.4.33"])
+    assert "GLIBCXX" in scan([tmp_path], arch="x86_64", libc="glibc").versions
+    write_elf(tmp_path / "libstdc++.so.6")
+    assert scan([tmp_path], arch="x86_64", libc="glibc").versions == {}
