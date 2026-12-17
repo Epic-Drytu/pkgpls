@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import io
-import json
+import lzma
 import plistlib
 import re
 import subprocess
@@ -14,6 +14,7 @@ import urllib.request
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import IO, Any
 from xml.etree import ElementTree
 
@@ -22,8 +23,11 @@ import tomllib
 TOOLS = Path(__file__).parent
 DATA = TOOLS.parent / "src" / "sysneeds" / "data"
 MINIMUM_LIBRARIES = 1000
+# Debian has the most packages with headers, and their pkg-config modules exist elsewhere too.
+HEADERS_INDEX = "https://deb.debian.org/debian/dists/trixie/main/Contents-{}.gz"
 
-# (library, package). The symbol versions a distro offers, such as GLIBC_2.41, come the same way.
+# (library, package). Other things a package can provide have a prefix: GLIBC_2.41 is a symbol
+# version and pc:cairo is a pkg-config module. The package may name its repository: libzmq@EPEL.
 Pairs = Iterator[tuple[str, str]]
 
 _LIBRARY = re.compile(r"[^/\s]+\.so(?:\.[^/\s]+)?")
@@ -34,9 +38,21 @@ _ARCH_FILE = re.compile(r"usr/lib/(" + _LIBRARY.pattern + ")")
 _RPM_PROVIDE = re.compile(r"(" + _LIBRARY.pattern + r")\(\)\(64bit\)")
 _RPM_VERSION = re.compile(r"lib(?:c|stdc\+\+)\.so\.6\((GLIBC(?:XX)?_[\d.]+)\)\(64bit\)")
 _RELEASE = re.compile(r"\d+\.\d+")
-_PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9+._-]*")
+_PC_NAME = r"[\w.+-]+"
+_PC_FILE = re.compile(
+    r"usr/(?:lib|lib64|share)/(?:x86_64-linux-gnu/)?pkgconfig/(" + _PC_NAME + r")\.pc"
+)
+_RPM_PC = re.compile(r"pkgconfig\((" + _PC_NAME + r")\)")
+_PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9+._-]*(?:@[A-Za-z]+)?")
 # Driver libraries must match the kernel driver, so one fixed version can break the display.
-DRIVER = re.compile(r"(?:lib)?nvidia-.+-\d{3}(?:-server)?")
+UNWANTED = re.compile(r"(?:lib)?nvidia-.+-\d{3}(?:-server)?")
+# openSUSE's 32-bit packages claim the same pkg-config modules as the normal ones, and its -mini
+# packages are cut down to build the distro itself: systemd-mini conflicts with systemd.
+_RPM_UNWANTED = re.compile(r".+-(?:32bit|mini)")
+_HEADER = re.compile(r"usr/include/(?:x86_64-linux-gnu/)?(\S+\.(?:h|hh|hpp|hxx))")
+_LINK = re.compile(r"usr/lib/(?:x86_64-linux-gnu/)?lib([^/\s]+)\.so")
+# Header packages that every distro has, but that come without a pkg-config module.
+PSEUDO_MODULES = {"libc6-dev": "libc", "linux-libc-dev": "linux"}
 _DEV_SUFFIXES = ("-dev", "-devel", "-dbg", "-debug", "-static")
 
 
@@ -44,9 +60,14 @@ def parse_debian(source: IO[bytes]) -> Pairs:
     with gzip.open(source, "rt", encoding="utf-8") as lines:
         for line in lines:
             match = _DEBIAN_LINE.fullmatch(line.strip())
-            if not match:
-                continue
-            library, owners = match.groups()
+            if match:
+                library, owners = match.groups()
+            else:
+                path, _, owners = line.strip().rpartition(" ")
+                module = _PC_FILE.fullmatch(path.strip())
+                if not module:
+                    continue
+                library = f"pc:{module[1]}"
             for owner in owners.split(","):
                 package = owner.rsplit("/", 1)[-1]
                 if not (library.endswith(".so") and package.endswith("-dev")):
@@ -61,11 +82,17 @@ def parse_rpm(source: IO[bytes]) -> Pairs:
         if package.tag != common + "package":
             continue
         name = package.findtext(common + "name", "")
+        if _RPM_UNWANTED.fullmatch(name):
+            package.clear()
+            continue
         for entry in package.iterfind(f"{common}format/{rpm}provides/{rpm}entry"):
             provide = entry.get("name", "")
             match = _RPM_PROVIDE.fullmatch(provide) or _RPM_VERSION.fullmatch(provide)
+            module = _RPM_PC.fullmatch(provide)
             if match:
                 yield match[1], name
+            elif module:
+                yield f"pc:{module[1]}", name
         package.clear()
 
 
@@ -85,8 +112,12 @@ def parse_apk(source: IO[bytes]) -> Pairs:
             yield _glibc(fields["V"]), package
         for provide in fields.get("p", "").split():
             kind, _, library = provide.partition(":")
-            if kind in ("so", "so-ver"):
-                yield library.split("=", 1)[0], package
+            name = library.split("=", 1)[0]
+            # Names such as dotnet10:libclrjit.so are private to a package.
+            if kind in ("so", "so-ver") and ":" not in name:
+                yield name, package
+            elif kind == "pc":
+                yield provide.split("=", 1)[0], package
 
 
 def parse_xbps(source: IO[bytes]) -> Pairs:
@@ -98,6 +129,9 @@ def parse_xbps(source: IO[bytes]) -> Pairs:
                 yield _glibc(fields["pkgver"].removeprefix("glibc-")), package
             for library in fields.get("shlib-provides", []):
                 yield library, package
+            for provide in fields.get("provides", []):
+                if provide.startswith("pc:"):
+                    yield provide.rpartition("-")[0], package
 
 
 def parse_arch(source: IO[bytes]) -> Pairs:
@@ -117,6 +151,8 @@ def parse_arch(source: IO[bytes]) -> Pairs:
             elif kind == "files":
                 matches = map(_ARCH_FILE.fullmatch, lines)
                 libraries[directory] += [match[1] for match in matches if match]
+                modules = map(_PC_FILE.fullmatch, lines)
+                libraries[directory] += [f"pc:{match[1]}" for match in modules if match]
     for directory, found in libraries.items():
         for library in found:
             yield library, names[directory]
@@ -131,16 +167,21 @@ PARSERS: dict[str, Callable[[IO[bytes]], Pairs]] = {
 }
 
 
-def build(pairs: Iterable[tuple[str, str]], overrides: Mapping[str, str]) -> dict[str, str]:
+def build(
+    pairs: Iterable[tuple[str, str]],
+    overrides: Mapping[str, str],
+    fallbacks: Mapping[str, str] = MappingProxyType({}),
+) -> dict[str, str]:
+    """Overrides replace what the index says. Fallbacks only fill what it does not."""
     owners: dict[str, set[str]] = defaultdict(set)
     for library, package in pairs:
-        if not DRIVER.fullmatch(package):
+        if not UNWANTED.fullmatch(package):
             owners[library].add(package)
     index = {
         library: min(packages, key=lambda package: _rank(library, package))
         for library, packages in owners.items()
     }
-    index |= overrides
+    index = {**fallbacks, **index, **overrides}
     for package in index.values():
         # Users paste these names into a root shell.
         if not _PACKAGE.fullmatch(package):
@@ -148,14 +189,77 @@ def build(pairs: Iterable[tuple[str, str]], overrides: Mapping[str, str]) -> dic
     return index
 
 
+def build_headers(contents: Iterable[str], overrides: Mapping[str, str]) -> dict[str, str]:
+    """Map what a compiler asks for to pkg-config modules, as those have the same name everywhere.
+
+    The keys are headers (zlib.h), directories with one owner (openssl/) and libraries (-lz).
+    """
+    headers: dict[str, set[str]] = defaultdict(set)
+    modules: dict[str, list[str]] = defaultdict(list)
+    for line in contents:
+        path, _, owners = line.strip().rpartition(" ")
+        package = owners.partition(",")[0].rpartition("/")[2]
+        path = path.strip()
+        if module := _PC_FILE.fullmatch(path):
+            modules[package].append(module[1])
+        elif match := _HEADER.fullmatch(path) or _LINK.fullmatch(path):
+            headers[package].add(f"-l{match[1]}" if match.re is _LINK else match[1])
+
+    # Headers are often included relative to a directory below /usr/include, as with
+    # <glib.h> from glib-2.0/glib.h. Those names only count when nothing has them directly.
+    direct: dict[str, set[str]] = defaultdict(set)
+    below: dict[str, set[str]] = defaultdict(set)
+    for package, names in headers.items():
+        # Without a module, a package only keeps others from claiming the name.
+        owner = PSEUDO_MODULES.get(package, "")
+        if package in modules:
+            owner = _main_module(package, modules[package])
+        for name in names:
+            for prefix in _prefixes(name):
+                direct[prefix].add(owner)
+            inner = name.partition("/")[2]
+            for prefix in _prefixes(inner) if inner else ():
+                if _related(prefix.partition("/")[0].partition(".")[0], owner):
+                    below[prefix].add(owner)
+    index = dict(overrides)
+    for name in sorted(direct.keys() | below.keys(), key=lambda name: len(_prefixes(name))):
+        # A wrong answer costs more than none, so names that several packages use are left out.
+        candidates = direct.get(name) or below[name]
+        known = any(prefix in index for prefix in _prefixes(name))
+        if len(candidates) == 1 and "" not in candidates and not known:
+            index[name] = next(iter(candidates))
+    return index
+
+
+def _prefixes(name: str) -> list[str]:
+    """a/b/c.h -> a/, a/b/, a/b/c.h"""
+    parts = re.findall(r"[^/]+/?", name)
+    return ["".join(parts[: end + 1]) for end in range(len(parts))]
+
+
+def _plain(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", name.lower().removeprefix("lib"))
+
+
+def _related(one: str, other: str) -> bool:
+    a, b = _plain(one), _plain(other)
+    return bool(a and b) and (a.startswith(b) or b.startswith(a))
+
+
+def _main_module(package: str, modules: Iterable[str]) -> str:
+    own = package.removesuffix("-dev")
+    return min(modules, key=lambda module: (not _related(own, module), len(module), module))
+
+
 def _rank(library: str, package: str) -> tuple[bool, bool, bool, int, str, list[int]]:
     """Order candidate packages, most likely to be the library's own package first."""
-    stem, _, version = library.partition(".so")
+    package = package.partition("@")[0]
+    stem, _, version = library.removeprefix("pc:").partition(".so")
     expected = re.sub(r"[^a-z0-9]", "", (stem + version.split(".")[1] if version else stem).lower())
     plain = re.sub(r"[^a-z0-9]", "", package.lower())
     return (
         package.endswith(_DEV_SUFFIXES),
-        not plain.startswith(expected),
+        not plain.startswith((expected, f"lib{expected}") if library[:3] == "pc:" else expected),
         not package.endswith(("-libs", "-lib")),
         len(package),
         # Of packages that differ only in a number, such as libpq-16 and libpq-17, the newest.
@@ -199,9 +303,11 @@ def _glibc(version: str) -> str:
     return f"GLIBC_{match[0]}"
 
 
-def write(path: Path, versions: Mapping[str, str], packages: Mapping[str, str]) -> None:
-    content = {"packages": packages, "versions": versions}
-    text = json.dumps(content, sort_keys=True, separators=(",", ":"))
+def write(path: Path, versions: Mapping[str, str], names: Mapping[str, str]) -> None:
+    """Sorted lines that can be searched without parsing the file, see distro.Table."""
+    header = " ".join(f"{family}={version}" for family, version in sorted(versions.items()))
+    lines = [f"{name}\t{package}" for name, package in sorted(names.items())]
+    text = "\n".join([header, *lines, ""])
     path.write_bytes(gzip.compress(text.encode(), compresslevel=9, mtime=0))
 
 
@@ -217,11 +323,12 @@ def _open_rpm(base: str) -> IO[bytes]:
     if base.endswith("mirror.list"):
         base = _download(base).decode().split()[0].rstrip("/")
     repomd = _download(f"{base}/repodata/repomd.xml").decode()
-    match = re.search(r"repodata/(?:[0-9a-f]+-)?primary\.xml\.(zst|gz)", repomd)
+    match = re.search(r"repodata/(?:[0-9a-f]+-)?primary\.xml\.(zst|gz|xz)", repomd)
     if not match:
         raise SystemExit(f"no primary index in {base}")
     data = _download(f"{base}/{match[0]}")
-    return io.BytesIO(_unzstd(data) if match[1] == "zst" else gzip.decompress(data))
+    unpack = {"zst": _unzstd, "gz": gzip.decompress, "xz": lzma.decompress}[match[1]]
+    return io.BytesIO(unpack(data))
 
 
 def _unzstd(data: bytes) -> bytes:
@@ -240,6 +347,11 @@ def read_pairs(distro: Mapping[str, Any]) -> list[tuple[str, str]]:
             packages = f"{url.rpartition('/')[0]}/{component}/binary-amd64/Packages.gz"
             text = gzip.decompress(_download(packages)).decode()
             published |= set(re.findall(r"^Package: (\S+)$", text, re.MULTILINE))
+    for repository, urls in distro.get("extra", {}).items():
+        have = {library for library, _ in pairs}
+        for url in urls:
+            extra = PARSERS[distro["format"]](_open_rpm(url))
+            pairs += [(lib, f"{pkg}@{repository}") for lib, pkg in extra if lib not in have]
     if published:
         pairs = [(library, package) for library, package in pairs if package in published]
     return pairs
@@ -256,16 +368,30 @@ def main() -> None:
         parser.error(f"not in distros.toml: {', '.join(sorted(unknown))}")
 
     DATA.mkdir(exist_ok=True)
+    if not wanted:
+        write_headers()
     for distro in distros:
         name: str = distro["id"]
         if wanted and name not in wanted:
             continue
-        index = build(read_pairs(distro), overrides.get(name.partition(":")[0], {}))
+        own: dict[str, Any] = {"fallback": {}}
+        for key in (name.partition(":")[0], name):
+            entries = overrides.get(key, {})
+            own = own | entries | {"fallback": own["fallback"] | entries.get("fallback", {})}
+        index = build(read_pairs(distro), fallbacks=own.pop("fallback"), overrides=own)
         versions, packages = split_versions(index, distro.get("versions", {}))
         ensure_plausible(name, packages)
-        path = DATA / f"{name.replace(':', '-')}.json.gz"
+        path = DATA / f"{name.replace(':', '-')}.txt.gz"
         write(path, versions, packages)
         print(f"{name}: {len(packages)} libraries, {versions}, {path.stat().st_size // 1024} KiB")
+
+
+def write_headers() -> None:
+    files = [gzip.decompress(_download(HEADERS_INDEX.format(arch))) for arch in ("amd64", "all")]
+    contents = b"".join(files).decode().splitlines()
+    headers = build_headers(contents, tomllib.loads((TOOLS / "headers.toml").read_text()))
+    write(DATA.parent / "headers.txt.gz", {}, headers)
+    print(f"headers: {len(headers)} names")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,11 @@
 # Libraries the distro index cannot answer correctly, by distro name.
-# Explain each entry: what goes wrong without it.
+# Explain each entry: what goes wrong without it. The fallback tables only fill gaps: pkg-config
+# modules that some releases have without saying so in their index, and the three that are not real.
 
 [debian]
+# The names everybody knows. The index has a package behind the first, and three variants of the second.
+"pc:python3" = "python3-dev"
+"pc:libcurl" = "libcurl4-openssl-dev"
 # Installed in a private directory and linked into place by update-alternatives.
 "libblas.so.3" = "libblas3"
 "liblapack.so.3" = "liblapack3"
@@ -14,6 +18,9 @@
 "libomp.so.5" = "libomp5"
 
 [ubuntu]
+# The names everybody knows. The index has a package behind the first, and three variants of the second.
+"pc:python3" = "python3-dev"
+"pc:libcurl" = "libcurl4-openssl-dev"
 "libblas.so.3" = "libblas3"
 "liblapack.so.3" = "liblapack3"
 # libjack0 also has these, but conflicts with the default: apt would remove it and what uses it.
@@ -42,6 +49,155 @@
 "libmariadb.so.3" = "mariadb-connector-c"
 
 [void]
+# The index has the module in the server.
+"pc:ldap" = "libldap-devel"
 # apulse only imitates PulseAudio, and several applications carry a private libvulkan.
 "libpulse.so.0" = "libpulseaudio"
 "libvulkan.so.1" = "vulkan-loader"
+
+[alpine.fallback]
+"pc:boost" = "boost-dev"
+"pc:libc" = "musl-dev"
+"pc:libcrypt" = "musl-dev"
+"pc:linux" = "linux-headers"
+"pc:snappy" = "snappy-dev"
+
+[amazonlinux.fallback]
+"pc:boost" = "boost-devel"
+"pc:ldap" = "openldap-devel"
+"pc:libc" = "glibc-devel"
+"pc:linux" = "kernel-headers"
+"pc:openblas" = "openblas-devel"
+"pc:pam" = "pam-devel"
+
+[arch.fallback]
+"pc:boost" = "boost"
+"pc:libc" = "glibc"
+"pc:linux" = "linux-api-headers"
+
+[debian.fallback]
+"pc:boost" = "libboost-dev"
+"pc:bzip2" = "libbz2-dev"
+"pc:cups" = "libcups2-dev"
+"pc:eigen3" = "libeigen3-dev"
+"pc:geos" = "libgeos-dev"
+"pc:hdf5" = "libhdf5-dev"
+"pc:ldap" = "libldap2-dev"
+"pc:libc" = "libc6-dev"
+"pc:linux" = "linux-libc-dev"
+"pc:numa" = "libnuma-dev"
+"pc:openblas" = "libopenblas-dev"
+"pc:pam" = "libpam0g-dev"
+
+[fedora.fallback]
+"pc:boost" = "boost-devel"
+"pc:hdf5" = "hdf5-devel"
+"pc:libc" = "glibc-devel"
+"pc:linux" = "kernel-headers"
+"pc:openblas" = "openblas-devel"
+
+[opensuse.fallback]
+"pc:boost" = "libboost_headers-devel"
+"pc:cups" = "cups-devel"
+"pc:gmp" = "gmp-devel"
+"pc:hdf5" = "hdf5-devel"
+"pc:lapacke" = "lapacke-devel"
+"pc:ldap" = "openldap2-devel"
+"pc:libc" = "glibc-devel"
+"pc:linux" = "linux-glibc-devel"
+"pc:pam" = "pam-devel"
+"pc:readline" = "readline-devel"
+"pc:snappy" = "snappy-devel"
+
+[rhel.fallback]
+"pc:boost" = "boost-devel"
+"pc:cups" = "cups-devel"
+"pc:gmp" = "gmp-devel"
+"pc:hdf5" = "hdf5-devel@EPEL"
+"pc:ldap" = "openldap-devel"
+"pc:libc" = "glibc-devel"
+"pc:linux" = "kernel-headers"
+"pc:mpfr" = "mpfr-devel"
+"pc:pam" = "pam-devel"
+"pc:readline" = "readline-devel"
+
+[tumbleweed.fallback]
+"pc:boost" = "libboost_headers-devel"
+"pc:libc" = "glibc-devel"
+"pc:linux" = "linux-glibc-devel"
+
+[ubuntu.fallback]
+"pc:boost" = "libboost-dev"
+"pc:bzip2" = "libbz2-dev"
+"pc:cups" = "libcups2-dev"
+"pc:eigen3" = "libeigen3-dev"
+"pc:geos" = "libgeos-dev"
+"pc:hdf5" = "libhdf5-dev"
+"pc:ldap" = "libldap2-dev"
+"pc:libc" = "libc6-dev"
+"pc:linux" = "linux-libc-dev"
+"pc:numa" = "libnuma-dev"
+"pc:openblas" = "libopenblas-dev"
+"pc:pam" = "libpam0g-dev"
+
+[void.fallback]
+"pc:boost" = "boost-devel"
+"pc:bzip2" = "bzip2-devel"
+"pc:eigen3" = "eigen"
+"pc:expat" = "expat-devel"
+"pc:fftw3" = "fftw-devel"
+"pc:fuse" = "fuse-devel"
+"pc:geos" = "geos-devel"
+"pc:glew" = "glew-devel"
+"pc:glu" = "glu-devel"
+"pc:gmp" = "gmp-devel"
+"pc:hdf5" = "hdf5-devel"
+"pc:krb5" = "mit-krb5-devel"
+"pc:krb5-gssapi" = "mit-krb5-devel"
+"pc:lapacke" = "lapacke-devel"
+"pc:libc" = "glibc-devel"
+"pc:libcap" = "libcap-devel"
+"pc:libcrypt" = "libxcrypt-devel"
+"pc:libevent" = "libevent-devel"
+"pc:libffi" = "libffi-devel"
+"pc:libjpeg" = "libjpeg-turbo-devel"
+"pc:liblz4" = "liblz4-devel"
+"pc:liblzma" = "liblzma-devel"
+"pc:libpcre" = "pcre-devel"
+"pc:libpcre2-8" = "pcre2-devel"
+"pc:libpng" = "libpng-devel"
+"pc:libsodium" = "libsodium-devel"
+"pc:libssl" = "openssl-devel"
+"pc:libtiff-4" = "tiff-devel"
+"pc:libudev" = "eudev-libudev-devel"
+"pc:libzstd" = "libzstd-devel"
+"pc:linux" = "kernel-libc-headers"
+"pc:mpfr" = "mpfr-devel"
+"pc:ncurses" = "ncurses-devel"
+"pc:numa" = "libnuma-devel"
+"pc:odbc" = "unixodbc-devel"
+"pc:openblas" = "openblas-devel"
+"pc:openssl" = "openssl-devel"
+"pc:opus" = "opus-devel"
+"pc:pam" = "pam-devel"
+"pc:portaudio-2.0" = "portaudio-devel"
+"pc:proj" = "proj-devel"
+"pc:python3" = "python3-devel"
+"pc:readline" = "readline-devel"
+"pc:snappy" = "snappy-devel"
+"pc:sqlite3" = "sqlite-devel"
+"pc:tcl" = "tcl-devel"
+"pc:yaml-0.1" = "libyaml-devel"
+"pc:zlib" = "zlib-devel"
+
+[wolfi.fallback]
+"pc:boost" = "boost-dev"
+"pc:bzip2" = "bzip2-dev"
+"pc:libc" = "glibc-dev"
+"pc:libcrypt" = "libxcrypt-dev"
+"pc:linux" = "linux-headers"
+"pc:python3" = "py3-supported-python-dev"
+"pc:snappy" = "snappy-dev"
+
+["opensuse:15.6".fallback]
+"pc:boost" = "libboost_headers1_75_0-devel"

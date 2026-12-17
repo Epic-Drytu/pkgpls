@@ -1,4 +1,3 @@
-import gzip
 import json
 import re
 import subprocess
@@ -6,6 +5,7 @@ import sys
 
 import pytest
 from elfbuilder import write_elf
+from mapbuilder import write_map
 
 from sysneeds import cli, distro
 
@@ -15,9 +15,9 @@ def fake_system(tmp_path_factory, monkeypatch):
     data = tmp_path_factory.mktemp("data")
     for name, package in (("debian-13", "libgl1"), ("alpine-3.25", "mesa-gl")):
         index = {"libGL.so.1": package, "libnsl.so.1": "libc6", "libX.so.1": package}
-        (data / f"{name}.json.gz").write_bytes(
-            gzip.compress(json.dumps({"packages": index, "versions": {}}).encode())
-        )
+        index |= {"libcairo.so.2": "cairo"}
+        write_map(data / f"{name}.txt.gz", index)
+    write_map(data / "rhel-9.txt.gz", {"libzmq.so.5": "zeromq@EPEL"})
     monkeypatch.setattr(distro, "DATA", data)
     monkeypatch.setattr(cli, "host_distro_id", lambda: "debian:13")
     monkeypatch.setattr(cli, "library_directories", lambda: [])
@@ -62,9 +62,56 @@ def test_json_format(tmp_path, capsys):
             {"library": "libGL.so.1", "package": "libgl1", "needed_by": [str(tmp_path / "x.so")]},
             {"library": "libcuda.so.1", "package": None, "needed_by": [str(tmp_path / "x.so")]},
         ],
+        "install": "apt-get install --no-install-recommends libgl1",
+        "opened_by_name": [],
         "too_new": [],
         "skipped": {"other_arch": 0, "other_libc": 0, "unreadable": 0},
     }
+
+
+def test_libraries_opened_by_name_are_listed_apart(tmp_path, capsys, monkeypatch):
+    write_elf(tmp_path / "x.so", ["libGL.so.1"])
+    code = "ctypes.CDLL(find_library('cairo'))\nctypes.CDLL('libnope.so.1')\nCDLL('libc.so.6')\n"
+    (tmp_path / "ffi.py").write_text(code)
+    _, out, _ = run(capsys, "scan", tmp_path)
+    needed, _, opened = out.partition("Opened by name")
+    assert "cairo" not in needed and "libcairo.so.2" in opened and "nope" not in out
+    assert out.endswith("\napt-get install --no-install-recommends cairo\n")
+    assert run(capsys, "scan", tmp_path, "--format=packages")[1] == "libgl1\n"
+    report = json.loads(run(capsys, "scan", tmp_path, "--format=json")[1])
+    assert report["opened_by_name"] == [
+        {"library": "libcairo.so.2", "package": "cairo", "opened_by": [str(tmp_path / "ffi.py")]}
+    ]
+    assert "opened_by_name" in run(capsys, "scan", tmp_path, "--ignore=*.py", "--format=json")[1]
+    assert "Opened" not in run(capsys, "scan", tmp_path, "--ignore=*.py")[1]
+
+    # An optional library must not fail a check, and one that is installed is not worth a line.
+    (tmp_path / "x.so").unlink()
+    code, out, _ = run(capsys, "check", tmp_path)
+    assert code == 0 and "libcairo.so.2" in out
+    system = tmp_path / "system"
+    write_elf(system / "libcairo.so.9")
+    monkeypatch.setattr(cli, "library_directories", lambda: [system])
+    assert "Opened" not in run(capsys, "check", tmp_path)[1]
+
+
+def test_where_points_to_scan_for_libraries_opened_by_name(tmp_path, capsys):
+    write_elf(tmp_path / "x.so", ["libGL.so.1"])
+    assert "by name" not in run(capsys, "where", tmp_path)[1]
+    (tmp_path / "ffi.py").write_text("ctypes.CDLL('libcairo.so.2')")
+    assert "by name" in run(capsys, "where", tmp_path)[1]
+
+
+def test_packages_from_another_repository_say_so(tmp_path, capsys):
+    write_elf(tmp_path / "x.so", ["libzmq.so.5"])
+    _, out, _ = run(capsys, "scan", tmp_path, "--distro=rhel:9")
+    assert "zeromq (EPEL)" in out and "@" not in out and "install -y epel-release &&" in out
+    _, out, err = run(capsys, "scan", tmp_path, "--distro=rhel:9", "--format=packages")
+    assert out == "zeromq\n" and "EPEL" in err
+    _, out, _ = run(capsys, "where", tmp_path)
+    assert "yes    rhel:9       zeromq" in out
+    report = json.loads(run(capsys, "scan", tmp_path, "--distro=rhel:9", "--format=json")[1])
+    assert report["packages"] == [report["libraries"][0]["package"]] == ["zeromq"]
 
 
 def test_libraries_inside_the_libc_package_are_not_listed(tmp_path, capsys):

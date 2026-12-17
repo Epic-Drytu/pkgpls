@@ -1,11 +1,10 @@
-import gzip
-import json
-
 import pytest
 from elfbuilder import I386, write_elf
+from mapbuilder import write_map
 
 from sysneeds import distro
 from sysneeds.distro import (
+    Distro,
     UnknownDistro,
     find_distro,
     host_distro_id,
@@ -25,13 +24,8 @@ def indexes(tmp_path, monkeypatch):
         "ubuntu-24.04",
         "rhel-9",
     ):
-        body = json.dumps(
-            {
-                "packages": {"libGL.so.1": f"gl-{name}", "libnsl.so.1": "libc6"},
-                "versions": {"GLIBC": "2.36"},
-            }
-        ).encode()
-        (tmp_path / f"{name}.json.gz").write_bytes(gzip.compress(body))
+        names = {"libGL.so.1": f"gl-{name}", "libnsl.so.1": "libc6"}
+        write_map(tmp_path / f"{name}.txt.gz", names, "GLIBC=2.36 GLIBCXX=3.4.30")
     monkeypatch.setattr(distro, "DATA", tmp_path)
 
 
@@ -40,6 +34,41 @@ def test_exact_release():
     assert (found.id, found.libc, found.packages["libGL.so.1"]) == (
         "debian:12", "glibc", "gl-debian-12",
     )  # fmt: skip
+
+
+def test_a_table_finds_whole_names_only(tmp_path):
+    names = {"liba.so.1": "a", "liba.so.10": "b", "libz.so.1": "z"}
+    table, versions = distro.read_table(write_map(tmp_path / "t.gz", names, "GLIBC=2.36"))
+    assert (dict(table), len(table), versions) == (names, 3, {"GLIBC": "2.36"})
+    assert table["liba.so.1"] == "a" and table["libz.so.1"] == "z"
+    for name in ("liba.so", "a.so.1", "", "\n", "liba.so.1\ta", "a\nlibz.so.1", "\udcff"):
+        assert name not in table
+
+
+def test_a_library_asked_for_without_a_version_is_the_newest():
+    names = {
+        "libusb.so.2": "two",
+        "libusb.so.10": "ten",
+        "libusb.so.x": "odd",
+        "libusbx.so.99": "x",
+    }
+    found = Distro("debian:13", names)
+    assert found.library_named("usb") == "libusb.so.10"
+    assert found.library_named("libusb.so.2") == "libusb.so.2"
+    assert found.library_named("libusb.so.3") is None and found.library_named("us") is None
+
+
+def test_packages_from_repositories_that_are_not_enabled():
+    nine, eight = Distro("rhel:9", {}), Distro("rhel:8", {})
+    assert nine.install_command(["b@CRB", "a"], unattended=True) == (
+        "dnf install -y --enablerepo=crb a b"
+    )
+    assert eight.install_command(["b@PowerTools"], unattended=False) == (
+        "dnf install --enablerepo=powertools b"
+    )
+    assert nine.install_command(["b@EPEL"], unattended=True) == (
+        "dnf install -y epel-release && dnf install -y --enablerepo=crb b"
+    )
 
 
 def test_no_version_means_newest_release_compared_numerically():

@@ -13,6 +13,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .elf import Elf, ElfError, read_elf
+from .opened import names_opened
 
 _GLIBC = {
     "libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt.so.1", "libutil.so.1",
@@ -35,6 +36,8 @@ class ScanResult:
     """Library name -> files that need it, for libraries not found among the scanned files."""
     versions: dict[str, dict[Path, str]] = field(default_factory=dict)
     """GLIBC or GLIBCXX -> file -> newest version of it that the file needs."""
+    opened: dict[str, list[Path]] = field(default_factory=dict)
+    """Name -> Python files that open this library by name. It can be optional."""
     scanned: int = 0
     skipped_arch: int = 0
     skipped_libc: int = 0
@@ -72,8 +75,16 @@ def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] =
                 seen.add(real)
                 queue.append((path, elf, [*_origin_directories(real, elf), *inherited]))
 
+    opened: dict[str, list[Path]] = defaultdict(list)
     for path in _files(paths, result.unreadable):
-        load(path, [])
+        if path.suffix != ".py":
+            load(path, [])
+        elif not _matches(str(path), ignore):
+            try:
+                for name in names_opened(path):
+                    opened[name].append(path)
+            except OSError:
+                result.unreadable.append(path)
 
     result.unreadable = [p for p in result.unreadable if not _matches(str(p), ignore)]
 
@@ -97,6 +108,11 @@ def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] =
         result.versions.pop("GLIBCXX", None)
     result.needs = {
         library: sorted(needs[library]) for library in sorted(needs) if library not in bundled
+    }
+    result.opened = {
+        name: sorted(opened[name])
+        for name in sorted(opened)
+        if not (name in bundled or _is_libc(name) or _matches(name, ignore))
     }
     return result
 
@@ -138,6 +154,12 @@ def find_missing(
         if unsatisfied:
             missing[library] = unsatisfied
     return missing
+
+
+def is_installed(library: str, directories: Iterable[Path]) -> bool:
+    """Whether code that asks for this library by name would find it, in any version."""
+    stem = library.partition(".so")[0]
+    return any(next(directory.glob(f"{stem}.so*"), None) for directory in directories)
 
 
 def _files(paths: Iterable[Path], unreadable: list[Path]) -> Iterator[Path]:

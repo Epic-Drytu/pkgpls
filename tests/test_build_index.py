@@ -1,6 +1,5 @@
 import gzip
 import io
-import json
 import plistlib
 import tarfile
 
@@ -9,6 +8,7 @@ import pytest
 pytest.importorskip("tomllib", reason="the index builder needs Python 3.11+")
 
 import build_index as bi
+from sysneeds.distro import read_table
 
 
 def gz(text):
@@ -162,6 +162,69 @@ def test_debian_packages_that_are_no_longer_published_are_dropped(monkeypatch):
     assert bi.read_pairs(distro) == [("liba.so.1", "a1")]
 
 
+def test_pkg_config_modules_come_from_every_kind_of_index(monkeypatch):
+    contents = "usr/lib/x86_64-linux-gnu/pkgconfig/cairo.pc  libdevel/libcairo2-dev\n"
+    assert set(bi.parse_debian(gz(contents))) == {("pc:cairo", "libcairo2-dev")}
+    xml = """<metadata xmlns="http://linux.duke.edu/metadata/common"
+      xmlns:rpm="http://linux.duke.edu/metadata/rpm"><package type="rpm"><name>cairo-devel</name>
+      <format><rpm:provides><rpm:entry name="pkgconfig(cairo)"/></rpm:provides></format>
+      </package></metadata>"""
+    assert set(bi.parse_rpm(io.BytesIO(xml.encode()))) == {("pc:cairo", "cairo-devel")}
+    index = "P:cairo-dev\nV:1\np:pc:cairo=1.18 cmd:x=1\n\n"
+    assert set(bi.parse_apk(tgz({"APKINDEX": index}))) == {("pc:cairo", "cairo-dev")}
+    files = {"c-1-1/desc": "%NAME%\ncairo\n", "c-1-1/files": "usr/lib/pkgconfig/cairo.pc\n"}
+    assert set(bi.parse_arch(tgz(files))) == {("pc:cairo", "cairo")}
+    plist = {"gtk-devel": {"pkgver": "gtk-devel-1_1", "provides": ["pc:gtk+-3.0-3.24.1_1"]}}
+    monkeypatch.setattr(bi, "_unzstd", gzip.decompress)
+    data = tgz({"index.plist": plistlib.dumps(plist).decode()})
+    assert set(bi.parse_xbps(data)) == {("pc:gtk+-3.0", "gtk-devel")}
+
+
+def test_fallbacks_only_fill_gaps():
+    assert bi.build([("pc:a", "a-devel")], {}, {"pc:a": "x", "pc:b": "b-devel"}) == {
+        "pc:a": "a-devel",
+        "pc:b": "b-devel",
+    }
+
+
+def test_repositories_to_enable_only_add_what_is_missing(monkeypatch):
+    found = {"base": [("a", "a")], "crb": [("a", "a2"), ("b", "b")], "epel": [("b", "b2")]}
+    monkeypatch.setattr(bi, "_open_rpm", lambda url: url)
+    monkeypatch.setitem(bi.PARSERS, "rpm", lambda url: iter(found[url]))
+    distro = {"format": "rpm", "urls": ["base"], "extra": {"CRB": ["crb"], "EPEL": ["epel"]}}
+    assert bi.read_pairs(distro) == [("a", "a"), ("b", "b@CRB")]
+
+
+CONTENTS = """\
+usr/include/openssl/ssl.h libdevel/libssl-dev
+usr/include/openssl/err.h libdevel/libssl-dev
+usr/lib/x86_64-linux-gnu/pkgconfig/openssl.pc libdevel/libssl-dev
+usr/lib/x86_64-linux-gnu/pkgconfig/libcrypto.pc libdevel/libssl-dev
+usr/lib/x86_64-linux-gnu/libssl.so libdevel/libssl-dev
+usr/include/X11/extensions/Xrandr.h libdevel/libxrandr-dev
+usr/lib/x86_64-linux-gnu/pkgconfig/xrandr.pc libdevel/libxrandr-dev
+usr/include/X11/extensions/XTest.h libdevel/libxtst-dev
+usr/lib/x86_64-linux-gnu/pkgconfig/xtst.pc libdevel/libxtst-dev
+usr/include/glib-2.0/glib.h libdevel/libglib2.0-dev
+usr/include/glib-2.0/config.h libdevel/libglib2.0-dev
+usr/lib/x86_64-linux-gnu/pkgconfig/glib-2.0.pc libdevel/libglib2.0-dev
+usr/include/x86_64-linux-gnu/sys/socket.h libdevel/libc6-dev
+usr/include/taken.h libdevel/nomodule-dev
+usr/include/glib-2.0/taken.h libdevel/libglib2.0-dev
+"""
+
+
+def test_headers_lead_to_the_module_of_their_only_owner():
+    headers = bi.build_headers(CONTENTS.splitlines(), {"z/": "zlib"})
+    assert headers["openssl/"] == "openssl" and "openssl/ssl.h" not in headers
+    assert headers["-lssl"] == "openssl"
+    assert headers["X11/extensions/Xrandr.h"] == "xrandr" and "X11/" not in headers
+    assert headers["glib.h"] == "glib-2.0"
+    assert headers["sys/"] == "libc" and headers["z/"] == "zlib"
+    # Names that say nothing about the package, or that belong to another one.
+    assert "config.h" not in headers and "taken.h" not in headers
+
+
 def test_graphics_driver_packages_are_never_suggested():
     # They must match the kernel driver, so naming one version can break the display.
     pairs = [
@@ -172,10 +235,33 @@ def test_graphics_driver_packages_are_never_suggested():
     assert bi.build(pairs, {}) == {"libnvidia-egl-wayland.so.1": "libnvidia-egl-wayland1"}
 
 
+def test_cut_down_and_32_bit_rpm_packages_are_never_suggested():
+    entries = [("postgresql-devel-mini", "libpq"), ("postgresql-devel", "libpq")]
+    entries += [("zlib-devel-32bit", "zlib"), ("zlib-devel", "zlib")]
+    xml = "".join(
+        f"<package><name>{name}</name><format><rpm:provides>"
+        f'<rpm:entry name="pkgconfig({module})"/></rpm:provides></format></package>'
+        for name, module in entries
+    )
+    xml = f"""<metadata xmlns="http://linux.duke.edu/metadata/common"
+      xmlns:rpm="http://linux.duke.edu/metadata/rpm">{xml}</metadata>"""
+    assert set(bi.parse_rpm(io.BytesIO(xml.encode()))) == {
+        ("pc:libpq", "postgresql-devel"),
+        ("pc:zlib", "zlib-devel"),
+    }
+
+
+def test_private_alpine_names_are_left_out():
+    index = "P:dotnet\nV:1\np:so:dotnet9:libx.so=0 so:libdn.so.1=1\n\n"
+    assert set(bi.parse_apk(tgz({"APKINDEX": index}))) == {("libdn.so.1", "dotnet")}
+
+
 @pytest.mark.parametrize("path", sorted(bi.DATA.glob("*.gz")), ids=lambda path: path.name)
 def test_shipped_maps_avoid_packages_that_make_apt_remove_others(path):
-    index = json.loads(gzip.decompress(path.read_bytes()))["packages"]
-    assert not [package for package in index.values() if bi.DRIVER.fullmatch(package)]
+    index, _ = read_table(path)
+    assert not [package for package in index.values() if bi.UNWANTED.fullmatch(package)]
+    for module in ("openssl", "zlib", "libpq", "libffi", "cairo", "python3", "libc", "linux"):
+        assert f"pc:{module}" in index
     if path.name.startswith(("debian", "ubuntu")):
         assert index["libjack.so.0"] == "libjack-jackd2-0"
         assert index["libc++.so.1"] == "libc++1"

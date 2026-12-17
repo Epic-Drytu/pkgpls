@@ -5,14 +5,49 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
-from .distro import Distro
+from .distro import HEADERS, Distro, Table, read_table
 from .scan import ScanResult, find_too_new, parse_version, scan
 
-# A name after a slash is the file that failed to load, not the library it lacks.
-_LIBRARY = re.compile(r"(?<![\w./+-])[\w+-][\w.+-]*\.so(?:\.\w+)*")
+# Any dotted name. Whether it is a library is decided by _is_library, because a pattern that
+# also required the ".so" would take cubic time on names such as lib.so.so.so.
+_DOTTED = r"[\w+-]+(?:\.[\w+-]+)*"
+_LIBRARY = rf"(?<![\w.+-]){_DOTTED}"
+_HEADER = r"[\w./+-]+\.(?:h|hh|hpp|hxx)"
+_MODULE = r"[\w.+-]+"
+_QUOTE = "[\"'`\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
 _VERSION = re.compile(r"(?<!\w)(GLIBC|GLIBCXX)_(\d+(?:\.\d+)+)")
+
+# How loaders, compilers, linkers and pkg-config say that something is missing.
+_ERRORS = [
+    (re.compile(pattern), kind)
+    for pattern, kind in (
+        (rf"({_LIBRARY}): cannot open shared object file", "{}"),
+        (rf"Error loading shared library ({_DOTTED})", "{}"),  # musl
+        (rf"({_LIBRARY}) => not found", "{}"),  # ldd
+        (rf"fatal error: ({_HEADER}): No such file", "{}"),  # GCC
+        (rf"fatal error: {_QUOTE}({_HEADER}){_QUOTE} file not found", "{}"),  # Clang
+        (rf"cannot find -l({_MODULE})", "-l{}"),  # ld
+        (rf"unable to find library -l({_MODULE})", "-l{}"),  # lld
+        (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} not found, tried pkg", "{}.pc"),  # Meson
+        (rf"No package {_QUOTE}({_MODULE}){_QUOTE} found", "{}.pc"),
+        (rf"Package {_QUOTE}?({_MODULE}){_QUOTE}? was not found in the pkg-config", "{}.pc"),
+        (rf"Package {_QUOTE}({_MODULE}){_QUOTE}, required by [^\n]{{0,200}}?, not found", "{}.pc"),
+        (rf"The system library {_QUOTE}({_MODULE}){_QUOTE} required by crate", "{}.pc"),  # Cargo
+        (r"\b(pg_config|curl-config|xml2-config|xslt-config)\b.{0,20}not found", "{}"),
+    )
+]
+# Anything else that looks like a name. After a slash it is the file that failed to load, not
+# the library it lacks.
+_NAMES = re.compile(
+    rf"(?<![^\s\"'`<]){_HEADER}(?![^\s\"'`>:,])|(?<!\S){_MODULE}\.pc(?!\S)|(?<!\S)-l{_MODULE}(?!\S)"
+    rf"|(?<!\S)\w+-?_?config(?!\S)|(?<![\w./+-])(?P<library>{_DOTTED})"
+)
+
+
+_LIBRARY_ERRORS = (f"({_LIBRARY})", f"Error loading shared library ({_DOTTED})")
 
 
 @dataclass(frozen=True)
@@ -25,19 +60,53 @@ class Verdict:
 
 
 def names_in(text: str) -> list[str]:
-    """Libraries and symbol versions mentioned in an error message."""
-    found = [match[0] for match in (*_LIBRARY.finditer(text), *_VERSION.finditer(text))]
+    """Libraries, symbol versions, headers and pkg-config modules that an error message lacks.
+
+    A header is written openssl/ssl.h, a module cairo.pc and a library to link with -lz.
+    """
+    found = [
+        kind.format(match[1])
+        for error, kind in _ERRORS
+        for match in error.finditer(text)
+        if not error.pattern.startswith(_LIBRARY_ERRORS) or _is_library(match[1])
+    ]
+    found += [match[0] for match in _VERSION.finditer(text)]
+    if not found:
+        # A whole build log also names many files that are fine, so plain names are the last resort.
+        matches = _NAMES.finditer(text)
+        found = [m[0] for m in matches if not m["library"] or _is_library(m["library"])]
     return list(dict.fromkeys(found))
+
+
+def _is_library(name: str) -> bool:
+    """libz.so.1, libz.so or ld-linux-x86-64.so.2, but not lib.so or libz.sox"""
+    return "so" in name.split(".")[1:]
 
 
 def provider(name: str, distro: Distro) -> str | None:
     """The package with this library. For GLIBC_2.38, the version the distro has if enough."""
-    family, _, version = name.partition("_")
-    if family in ("GLIBC", "GLIBCXX") and _VERSION.fullmatch(name):
+    if version := _VERSION.fullmatch(name):
+        family, wanted = version.groups()
         offered = distro.versions.get(family)
-        enough = offered and parse_version(offered) >= parse_version(version)
+        enough = offered and parse_version(offered) >= parse_version(wanted)
         return f"{family} {offered}" if enough else None
-    return distro.packages.get(name)
+    if name in distro.packages:
+        return distro.packages[name]
+    module = name.removesuffix(".pc") if name.endswith(".pc") else _module_of(name)
+    return distro.packages.get(f"pc:{module}")
+
+
+def _module_of(name: str) -> str | None:
+    """The pkg-config module with this header, from the entry for it or for its directory."""
+    table = _headers()
+    parts = name.split("/")
+    entries = [name, *("/".join(parts[:end]) + "/" for end in range(len(parts) - 1, 0, -1))]
+    return next((table[entry] for entry in entries if entry in table), None)
+
+
+@lru_cache(maxsize=1)
+def _headers() -> Table:
+    return read_table(HEADERS)[0]
 
 
 def survey(
@@ -60,7 +129,7 @@ def _judge(result: ScanResult, distro: Distro) -> Verdict:
         obstacle = f"needs {newest}, has {distro.versions[family]}"
     return Verdict(
         distro,
-        packages=sorted({distro.packages[lib] for lib in needs if lib in distro.packages}),
+        packages=sorted({package for lib in needs if (package := distro.package(lib))}),
         unpackaged=[library for library in needs if library not in distro.packages],
         obstacle=obstacle,
     )

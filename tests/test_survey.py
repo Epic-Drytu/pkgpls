@@ -1,10 +1,12 @@
 import io
 import json
+import time
 
 import pytest
 from elfbuilder import write_elf
+from mapbuilder import write_map
 
-from sysneeds import cli
+from sysneeds import cli, survey
 from sysneeds.distro import Distro
 from sysneeds.survey import names_in, provider
 
@@ -44,6 +46,23 @@ def distros(monkeypatch):
         ),
         ("\tliba.so.0 => not found\n\tlibb-2.so.1 => not found", ["liba.so.0", "libb-2.so.1"]),
         ("OSError: cannot load library 'libgobject-2.0-0'", []),
+        ("a.c:1:10: fatal error: openssl/ssl.h: No such file or directory", ["openssl/ssl.h"]),
+        ("a.c:1:10: fatal error: 'sql.h' file not found", ["sql.h"]),
+        ("/usr/bin/ld: cannot find -lssl: No such file or directory", ["-lssl"]),
+        ("ld.lld: error: unable to find library -lz", ["-lz"]),
+        ("No package 'cairo' found", ["cairo.pc"]),
+        ("Package gtk+-3.0 was not found in the pkg-config search path.", ["gtk+-3.0.pc"]),
+        ("Package 'libffi', required by 'virtual:world', not found", ["libffi.pc"]),
+        ("The system library `openssl` required by crate `openssl-sys`", ["openssl.pc"]),
+        ('ERROR: Dependency "cairo" not found, tried pkgconfig', ["cairo.pc"]),
+        ("Error: pg_config executable not found.", ["pg_config"]),
+        ("#include <zlib.h>", ["zlib.h"]),
+        ("openssl/ssl.h cairo.pc -lz pg_config", ["openssl/ssl.h", "cairo.pc", "-lz", "pg_config"]),
+        # Only the error counts in a build log, not the files that it names on the way.
+        (
+            "gcc -shared x.o -o x.so -lz\nb.c:3:1: fatal error: ffi.h: No such file or directory",
+            ["ffi.h"],
+        ),
         ("nothing here", []),
     ],
 )  # fmt: skip
@@ -55,6 +74,28 @@ def test_provider_of_a_symbol_version_is_a_release_that_is_new_enough():
     assert provider("GLIBC_2.38", OLD) is None
     assert provider("GLIBC_2.38", NEW) == "GLIBC 2.41"
     assert provider("GLIBC_2.38", MUSL) is None
+
+
+@pytest.mark.parametrize(
+    ("name", "package"),
+    [
+        ("openssl/ssl.h", "openssl-dev"),
+        ("X11/extensions/Xrandr.h", "xrandr-dev"),
+        ("X11/extensions/other.h", None),
+        ("X11/Xlib.h", None),
+        ("-lz", "zlib-dev"),
+        ("zlib.pc", "zlib-dev"),
+        ("unknown.h", None),
+        ("openssl", None),
+    ],
+)
+def test_provider_of_what_a_compiler_asks_for(tmp_path, monkeypatch, name, package):
+    names = {"openssl/": "openssl", "X11/extensions/Xrandr.h": "xrandr", "-lz": "zlib"}
+    monkeypatch.setattr(survey, "HEADERS", write_map(tmp_path / "h.gz", names))
+    survey._headers.cache_clear()
+    modules = {f"pc:{name}": f"{name}-dev" for name in ("openssl", "xrandr", "zlib")}
+    assert provider(name, Distro("debian:13", modules)) == package
+    survey._headers.cache_clear()
 
 
 def test_find_groups_the_releases_and_gives_the_command_for_this_machine(capsys):
@@ -73,13 +114,34 @@ def test_find_explains_what_to_do_about_glibc(capsys):
 def test_find_reads_a_log_from_stdin(capsys, monkeypatch):
     monkeypatch.setattr("sys.stdin", io.StringIO("x: libGL.so.1: cannot open\n"))
     assert cli.main(["find", "-", "--format", "json"]) == 0
-    assert json.loads(capsys.readouterr().out)["libGL.so.1"]["alpine:3.25"] == "mesa-gl"
+    assert json.loads(capsys.readouterr().out)["libGL.so.1"]["alpine:3.25"] == {
+        "package": "mesa-gl",
+        "install": "apk add --no-cache mesa-gl",
+    }
+
+
+def test_find_reports_the_version_a_release_has_as_json(capsys):
+    cli.main(["find", "GLIBC_2.38", "--format", "json"])
+    assert json.loads(capsys.readouterr().out) == {
+        "GLIBC_2.38": {"debian:13": {"has": "GLIBC_2.41"}}
+    }
 
 
 def test_find_for_one_distro_is_unattended(capsys):
     cli.main(["find", "libGL.so.1", "--distro", "debian:12"])
     out = capsys.readouterr().out
     assert "apt-get install -y --no-remove" in out and "alpine" not in out
+
+
+def test_find_can_give_only_the_packages_for_a_script(capsys):
+    assert cli.main(["find", "libGL.so.1", "--format", "packages"]) == 0
+    assert capsys.readouterr().out == "libgl1\n"
+    assert (
+        cli.main(["find", "libGL.so.1 libnope.so.1", "--format=packages", "--distro=alpine:3.25"])
+        == 1
+    )
+    captured = capsys.readouterr()
+    assert captured.out == "mesa-gl\n" and "libnope.so.1" in captured.err
 
 
 def test_find_says_when_there_is_no_answer(capsys):
@@ -127,3 +189,22 @@ def test_check_uses_the_versions_of_this_machine(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(cli, "host_versions", lambda directories: {"GLIBC": "2.40"})
     assert cli.main(["check", str(tmp_path)]) == 1
     assert "GLIBC_2.41, has 2.40" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "lib" + ".so" * 50_000,
+        ("lib" + ".so" * 200 + ": cannot open shared object file\n") * 300,
+        ("lib" + ".so" * 200 + " => not found\n") * 300,
+        "fatal error: " + "a/" * 50_000,
+        ("Package 'a', required by " + "x" * 150) * 1000,
+        "a" + "." * 100_000 + "h",
+    ],
+    ids=["dotted", "loader", "ldd", "header", "pkg-config", "dots"],
+)
+def test_hostile_logs_take_linear_time(text):
+    # A log comes from a build that anybody can write. These took minutes with the first patterns.
+    start = time.perf_counter()
+    names_in(text)
+    assert time.perf_counter() - start < 1

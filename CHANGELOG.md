@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0
+
+- `find` reads build errors: missing C headers from GCC and Clang, `-lfoo` from the linker,
+  pkg-config modules from pkg-config, Meson and Cargo, and `pg_config` and other `*-config`
+  programs. A header leads to the package with its development files on every distro.
+- `find` takes a whole build log on stdin and keeps only what its errors name.
+- `scan` and `check` list libraries that Python code opens by name with `ctypes` or `cffi`, apart
+  from the others, because they can be optional.
+- RHEL family: packages that are only in CRB or EPEL are marked, and the install command enables
+  the repository.
+- `find --format packages` prints only package names, and `find --format json` adds the install
+  command for each distro.
+- Answers come about twice as fast: the maps are searched as text instead of being parsed.
+- openSUSE: packages cut down for building the distro (`-mini`) and 32-bit packages are no longer
+  suggested.
+
 ## 0.2.0
 
 - `sysneeds find` names the package behind a library or a pasted error, on every distro.

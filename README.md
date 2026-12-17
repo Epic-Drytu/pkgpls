@@ -5,7 +5,10 @@
   </picture>
 </h1>
 
-**Paste the error, get the package. On 22 Linux releases at once, without a container.**
+**Paste the error, get the package. On 22 Linux releases at once, offline.**
+
+A missing shared library, C header, pkg-config module or GLIBC version: `sysneeds` names the
+package that each distro ships it in, and the command to install it.
 
 ```console
 $ sysneeds find "ImportError: libGL.so.1: cannot open shared object file: No such file or directory"
@@ -33,6 +36,7 @@ Better still, ask before it breaks:
 | Question | Command |
 |---|---|
 | What is this error asking me to install? | `sysneeds find "<error>"` |
+| What does this failed build need? | `pip install . 2>&1 \| sysneeds find -` |
 | Where will this program run? | `sysneeds where ./app` |
 | What goes in my Dockerfile? | `sysneeds scan .venv --distro debian:13` |
 | Is this machine or image complete? | `sysneeds check .venv` |
@@ -43,23 +47,66 @@ Better still, ask before it breaks:
 pipx install git+https://github.com/lucas-gonzales-dev/sysneeds
 ```
 
-Python 3.10 or newer, no dependencies, about 2 MB. It works offline, because the package maps ship
+Python 3.10 or newer, no dependencies, about 3 MB. It works offline, because the package maps ship
 with it.
 
 ## Why
 
 `pip install` succeeds. The image builds. Then the first import fails in production, because a
-compiled file wants a system library that nobody mentioned. pip and npm cannot install those
-libraries, and do not tell you about them.
+compiled file wants a system library that nobody mentioned. Or there is no wheel for your platform,
+and the build stops at `fatal error: libpq-fe.h: No such file or directory`. pip, npm and cargo
+cannot install those, and do not tell you which package would.
 
 The error names a file, not a package, and every distro names the package differently. So you search
-the web, guess, rebuild, and meet the next missing library. Coding agents do the same loop, only
-faster.
+the web, guess, rebuild, and meet the next missing one. Coding agents do the same loop, only faster.
 
 Nobody needs to guess. Every binary lists what it needs, and every distro publishes which package has
 it. `sysneeds` joins the two.
 
 ## Use
+
+### `find`: what does this error want?
+
+It reads the errors of the loader, `ldd`, GCC, Clang, `ld`, pkg-config, Meson and Cargo. Give it a
+whole log: when the log has an error, only what the error names counts.
+
+```console
+$ pip install psycopg2 2>&1 | sysneeds find -
+pg_config
+
+  alpine       3.24 3.25                libpq-dev
+  amazonlinux  2023                     libpq-devel
+  arch                                  postgresql-libs
+  debian       11 12 13                 libpq-dev
+  fedora       44 45                    libpq-devel
+  opensuse     15.6 16.0 16.1           postgresql-devel
+  rhel         8 9 10                   libpq-devel
+  tumbleweed                            postgresql-devel
+  ubuntu       20.04 22.04 24.04 26.04  libpq-dev
+  void                                  postgresql-libs-devel
+  wolfi                                 postgresql-19-dev
+
+On debian:13:
+
+apt-get install --no-install-recommends libpq-dev
+```
+
+With `libpq-dev` installed, psycopg2 builds. Names work too: `libGL.so.1`, `openssl/ssl.h`, `cairo.pc`, `-lz`, `pg_config`, `GLIBC_2.38`.
+Packages from a repository that is off by default say so, and the command turns it on:
+
+```console
+$ sysneeds find sodium.h --distro rockylinux:9
+sodium.h
+
+  rhel  9  libsodium-devel (EPEL)
+
+On rhel:9:
+
+dnf install -y epel-release && dnf install -y --enablerepo=crb libsodium-devel
+```
+
+In a script, `--format packages` prints only the names, and `--format json` adds the command for
+each distro.
 
 ### `where`: will it run there?
 
@@ -114,6 +161,33 @@ In a script, take only the names:
 apt-get install -y --no-remove $(sysneeds scan .venv --distro debian:13 --format packages)
 ```
 
+Python code that loads a library by name, with `ctypes` or `cffi`, does not declare it anywhere.
+`scan` reads those names too and lists them apart, because the code may only try them:
+
+```console
+$ sysneeds scan .venv --distro debian:13
+Needed on debian:13 (36 native files scanned):
+
+  libgcc-s1   libgcc_s.so.1   .venv/lib/python3.12/site-packages/pillow.libs/libavif-c6062d5f.so.16.4.2 (+1 more)
+  libstdc++6  libstdc++.so.6  .venv/lib/python3.12/site-packages/pillow.libs/libavif-c6062d5f.so.16.4.2 (+1 more)
+  zlib1g      libz.so.1       .venv/lib/python3.12/site-packages/PIL/_imaging.cpython-312-x86_64-linux-gnu.so (+3 more)
+
+apt-get install -y --no-remove --no-install-recommends libgcc-s1 libstdc++6 zlib1g
+
+Opened by name in Python code, so they can be optional:
+
+  libfontconfig1       libfontconfig.so.1       .venv/lib/python3.12/site-packages/weasyprint/text/ffi.py
+  libglib2.0-0t64      libgobject-2.0.so.0      .venv/lib/python3.12/site-packages/weasyprint/text/ffi.py
+  libharfbuzz-subset0  libharfbuzz-subset.so.0  .venv/lib/python3.12/site-packages/weasyprint/text/ffi.py
+  libharfbuzz0b        libharfbuzz.so.0         .venv/lib/python3.12/site-packages/weasyprint/text/ffi.py
+  libpango-1.0-0       libpango-1.0.so.0        .venv/lib/python3.12/site-packages/weasyprint/text/ffi.py
+  libpangoft2-1.0-0    libpangoft2-1.0.so.0     .venv/lib/python3.12/site-packages/weasyprint/text/ffi.py
+
+apt-get install -y --no-remove --no-install-recommends libfontconfig1 libglib2.0-0t64 libharfbuzz-subset0 libharfbuzz0b libpango-1.0-0 libpangoft2-1.0-0
+```
+
+`check` reports those that are missing, but does not fail for them.
+
 A directory includes plugins that you may never use. Point at one file to follow only what it loads:
 an application that imports `QtWidgets` needs 12 packages on Debian 13, against 72 for all of PyQt6.
 
@@ -146,8 +220,9 @@ Agents write package names from memory, and a name that is right for one distro 
 this in your `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
-When a shared library or a GLIBC version is missing, do not guess the package. Run
-`sysneeds find "<error>"`. Before you write the system packages of a Dockerfile, run
+When a shared library, a C header, a pkg-config module or a GLIBC version is missing, do not guess
+the package. Pipe the error or the build log to `sysneeds find - --format json`. Before you write
+the system packages of a Dockerfile, run
 `sysneeds scan <virtualenv or binary> --distro <base image> --format json`.
 ```
 
@@ -160,7 +235,7 @@ Files and directories can be mixed: virtualenvs, `node_modules`, unpacked releas
 | `--distro NAME[:VERSION]` | `find` `scan` | One target. Without a version, the newest |
 | `--arch ARCH` | `where` `scan` | Target CPU, as printed by `uname -m`. Default: this system |
 | `--ignore GLOB` | `where` `scan` `check` | Skip matching libraries or files. Repeatable |
-| `--format text\|json` | all | `scan` and `check` also have `packages` |
+| `--format text\|json` | all | `find`, `scan` and `check` also have `packages` |
 
 | Exit code | Meaning |
 |---|---|
@@ -181,9 +256,9 @@ Files and directories can be mixed: virtualenvs, `node_modules`, unpacked releas
 | Alpine | 3.24, 3.25 |
 | Arch, Void (glibc), Wolfi and Chainguard | rolling |
 
-Linux Mint, Pop!\_OS, Manjaro and other derivatives are recognised by the base they declare. The RHEL
-maps only use the repositories that are enabled by default, so not CRB or EPEL. The kernel version
-does not matter, because these libraries do not depend on it.
+Linux Mint, Pop!\_OS, Manjaro and other derivatives are recognised by the base they declare. On the
+RHEL family, packages that are only in CRB or EPEL are marked as such. The kernel version does not
+matter, because these libraries do not depend on it.
 
 Yours is missing? [It is often a few lines](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/CONTRIBUTING.md#a-distro-is-missing).
 
@@ -195,8 +270,14 @@ It was compared with the systems themselves:
   verdict on GLIBC and GLIBCXX versions 8928 times out of 8928.
 - **The package manager.** On an Ubuntu 24.04 desktop, 1863 of 1864 library files map to the package
   that `dpkg -S` names, and 1 to an equivalent one.
-- **The whole cycle.** In clean images of 19 releases: an import fails, `sysneeds` names the package,
-  it is installed, the import works. Debian 11, Ubuntu 20.04 and openSUSE 16.1 only have the maps.
+- **The whole cycle, three times.** In clean images of 19 releases: an import fails, `sysneeds`
+  names the package, it is installed, the import works. Then the packages it names for 8 common C
+  headers are installed with the command it prints, and each header compiles. Then the libraries it
+  finds in WeasyPrint's Python code are installed, and WeasyPrint imports. Debian 11, Ubuntu 20.04
+  and openSUSE 16.1 only have the maps.
+- **The header table** comes from Debian and leads to pkg-config modules, whose names are the same
+  everywhere. Checked against every header that Arch Linux ships, the answer is right 98.8% of the
+  times it gives one. Names that several packages share, such as `config.h`, get no answer at all.
 - On 11 PyPI packages with 815 native files, `check` finds the same missing libraries as `ldd` in 10.
   In the other, pygame, `ldd` reports 25 libraries that are inside the wheel, because it looks at
   each file alone. pygame imports fine on that machine.
@@ -212,25 +293,40 @@ removing a package that conflicts. This is not theoretical: on Ubuntu, installin
 for `libappindicator3.so.1` with `-y` removes the desktop. `sysneeds` names the other one. It also
 never names a fixed version of the NVIDIA driver.
 
+### Against the tools of each distro
+
+In clean images, asking which package has a file:
+
+| | `apt-file` (Debian 13) | `dnf provides` (Fedora 45) | `sysneeds` |
+|---|---|---|---|
+| Before the first answer | 51 MB download, 12 s | 39 s, 256 MB of cache | nothing |
+| Each answer | 1.3 s | 7 s for a header | 0.15 s |
+| Distros per answer | 1 | 1 | 22 |
+| `openssl/ssl.h` | 3 candidates, sorted by name | `mingw32-openssl` first | `libssl-dev`, `openssl-devel`, ... |
+
+They have a list of every file, which `sysneeds` does not. Use them for anything else.
+
 ### Speed
 
-Median of 5 runs on a 2-core machine, against running `ldd` on each native file:
+Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
 
 | | Native files | `sysneeds check` | `ldd` |
 |---|---|---|---|
-| pyodbc | 1 | 0.16 s | 0.01 s |
-| pillow | 26 | 0.20 s | 0.19 s |
-| opencv-python | 39 | 0.20 s | 0.44 s |
-| PyQt6-Qt6 | 255 | 0.58 s | 3.37 s |
-| vtk | 376 | 0.43 s | 4.62 s |
-| All 11 packages | 815 | 0.88 s | 9.81 s |
+| pyodbc | 1 | 0.09 s | 0.01 s |
+| pillow | 26 | 0.12 s | 0.13 s |
+| opencv-python | 39 | 0.11 s | 0.21 s |
+| PyQt6-Qt6 | 255 | 0.28 s | 2.05 s |
+| vtk | 376 | 0.21 s | 2.81 s |
 
 ## Limits
 
-- **Libraries opened with `dlopen` are invisible**, because the file does not declare them. This
-  includes most uses of `ctypes` and `cffi`, and many GPU stacks. A clean result is not a proof.
+- **Libraries opened with `dlopen` are only seen in Python code**, and only when the name is
+  written out, as in WeasyPrint, cairocffi or python-magic. A name built at run time, as in
+  sounddevice, or a `dlopen` inside a native file, as in many GPU stacks, is invisible. A clean
+  result is not a proof.
 - **Any library found among the scanned files counts as bundled.** Scan one environment at a time.
-- **The maps come from x86-64 indexes.** Package names are nearly always the same on other CPUs.
+- **The maps come from x86-64 indexes.** On ARM64 the answer differs for 2 of 17,257 libraries on
+  Debian 13, 11 of 16,992 on Ubuntu 24.04 and 2 of 15,280 on Fedora 45.
 - **Only GLIBC and GLIBCXX versions are compared**, not those of other libraries.
 - **NixOS and Gentoo are not covered.** They do not map a library to one installable package.
 

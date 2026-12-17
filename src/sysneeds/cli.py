@@ -8,7 +8,6 @@ import json
 import os
 import sys
 from collections.abc import Mapping, Sequence
-from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from .distro import (
@@ -21,7 +20,7 @@ from .distro import (
     library_directories,
     supported,
 )
-from .scan import ScanResult, find_missing, find_too_new, scan
+from .scan import ScanResult, find_missing, find_too_new, is_installed, scan
 from .survey import names_in, provider, survey
 
 Needs = Mapping[str, list[Path]]
@@ -64,18 +63,57 @@ def _find(args: argparse.Namespace) -> int:
     text = sys.stdin.read() if args.text == ["-"] else " ".join(args.text)
     names = names_in(text)
     if not names:
-        print("sysneeds: no library name such as libGL.so.1 in that text", file=sys.stderr)
+        print(
+            "sysneeds: nothing there names a library, a header or a pkg-config module",
+            file=sys.stderr,
+        )
         return 2
+    if args.format == "packages":
+        return _print_packages_for(args.distro or host_distro_id(), names)
     distros = [find_distro(name) for name in ([args.distro] if args.distro else supported())]
     answers = {
         name: {d.id: found for d in distros if (found := provider(name, d))} for name in names
     }
     if args.format == "json":
-        print(json.dumps(answers, indent=2))
+        print(json.dumps(_answers_report(answers), indent=2))
     else:
         _print_answers(answers)
         _print_command_for(args.distro or host_distro_id(), names, unattended=bool(args.distro))
     return 0 if all(answers.values()) else 1
+
+
+def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
+    if not wanted:
+        raise UnknownDistro(
+            f"this system is not supported, pass --distro ({', '.join(supported())})"
+        )
+    distro = find_distro(wanted)
+    found = {name: provider(name, distro) for name in names if not name.startswith("GLIBC")}
+    packages = {package for package in found.values() if package}
+    for package in sorted({package.partition("@")[0] for package in packages}):
+        print(package)
+    repositories = sorted({package.partition("@")[2] for package in packages} - {""})
+    if repositories:
+        print(f"sysneeds: these need {' and '.join(repositories)} enabled", file=sys.stderr)
+    unknown = [_safe(name) for name, package in found.items() if not package]
+    if unknown:
+        print(f"sysneeds: not packaged by {distro.id}: {' '.join(unknown)}", file=sys.stderr)
+    return 1 if unknown else 0
+
+
+def _answers_report(answers: Mapping[str, Mapping[str, str]]) -> dict[str, object]:
+    return {
+        name: {
+            distro: {"has": found.replace(" ", "_")}
+            if name.startswith("GLIBC")
+            else {
+                "package": found.partition("@")[0],
+                "install": find_distro(distro).install_command([found], unattended=True),
+            }
+            for distro, found in by_distro.items()
+        }
+        for name, by_distro in answers.items()
+    }
 
 
 def _print_answers(answers: Mapping[str, Mapping[str, str]]) -> None:
@@ -88,7 +126,7 @@ def _print_answers(answers: Mapping[str, Mapping[str, str]]) -> None:
         rows = [(family, " ".join(r), package) for (family, package), r in releases.items()]
         widths = [max((len(row[column]) for row in rows), default=0) for column in (0, 1)]
         for family, versions, package in rows:
-            print(f"  {family:<{widths[0]}}  {versions:<{widths[1]}}  {package}")
+            print(f"  {family:<{widths[0]}}  {versions:<{widths[1]}}  {_with_repository(package)}")
         if not rows:
             print("  Not found. It may belong to a project or a vendor, not to a distro.")
         elif name.startswith("GLIBC_"):
@@ -100,7 +138,8 @@ def _print_answers(answers: Mapping[str, Mapping[str, str]]) -> None:
 def _print_command_for(wanted: str | None, names: Sequence[str], *, unattended: bool) -> None:
     if wanted:
         distro = find_distro(wanted)
-        packages = {distro.packages[name] for name in names if name in distro.packages}
+        wanted_names = (name for name in names if not name.startswith("GLIBC"))
+        packages = {found for name in wanted_names if (found := provider(name, distro))}
         if packages:
             command = distro.install_command(packages, unattended=unattended)
             print(f"\nOn {distro.id}:\n\n{command}")
@@ -133,6 +172,8 @@ def _where(args: argparse.Namespace) -> int:
             elif verdict.unpackaged:
                 answer, detail = "maybe", f"not packaged: {_safe(' '.join(verdict.unpackaged))}"
             print(f"{answer:<5}  {verdict.distro.id:<{width}}  {detail}")
+        if any(result.opened for result in results.values()):
+            print("\nPython code there also opens libraries by name. `sysneeds scan` lists them.")
     unreadable = {path for result in results.values() for path in result.unreadable}
     for path in sorted(unreadable):
         print(f"sysneeds: could not read {_safe(str(path))}", file=sys.stderr)
@@ -165,27 +206,39 @@ def _run(args: argparse.Namespace) -> int:
         return 1
 
     needs: Needs = {k: v for k, v in result.needs.items() if not distro.is_libc_package(k)}
+    opened = _packaged(result.opened, distro)
     provided = dict(distro.versions)
     if checking:
         directories = library_directories()
         needs = find_missing(needs, arch=arch, directories=directories)
+        opened = {name: f for name, f in opened.items() if not is_installed(name, directories)}
         provided |= host_versions(directories)
     too_new = find_too_new(result.versions, provided)
-    packages = sorted({distro.packages[lib] for lib in needs if lib in distro.packages})
+    opened = {name: files for name, files in opened.items() if name not in needs}
+    # A named distro is for a Dockerfile or script, otherwise the command is for this machine.
+    unattended = not checking and args.distro is not None
+    packages = {distro.packages[lib] for lib in needs if lib in distro.packages}
+    command = distro.install_command(packages, unattended=unattended) if packages else ""
 
     if args.format == "json":
-        _print_json(distro, arch, result, needs, packages, too_new)
+        _print_json(distro, arch, result, needs, command, too_new, opened)
     elif args.format == "packages":
-        for package in packages:
+        for package in sorted(package.partition("@")[0] for package in packages):
             print(package)
+        repositories = sorted({package.partition("@")[2] for package in packages} - {""})
+        if repositories:
+            print(f"sysneeds: these need {' and '.join(repositories)} enabled", file=sys.stderr)
         unknown = [_safe(library) for library in needs if library not in distro.packages]
         if unknown:
             print(f"sysneeds: not packaged by {distro.id}: {' '.join(unknown)}", file=sys.stderr)
     else:
-        # A named distro is for a Dockerfile or script, otherwise the command is for this machine.
-        unattended = not checking and args.distro is not None
-        command = distro.install_command(packages, unattended=unattended) if packages else ""
         _print_text(distro, result, needs, command, checking)
+        if opened:
+            print("\nOpened by name in Python code, so they can be optional:\n")
+            rows = [(distro.packages[lib], lib, files) for lib, files in opened.items()]
+            _print_table(sorted(rows))
+            names = {package for package, _, _ in rows}
+            print(f"\n{distro.install_command(names, unattended=unattended)}")
     if too_new and args.format != "json":
         out = sys.stdout if args.format == "text" else sys.stderr
         print(f"\nCannot run on {distro.id}, whatever is installed:\n", file=out)
@@ -197,27 +250,39 @@ def _run(args: argparse.Namespace) -> int:
     return 1 if too_new or (checking and (needs or result.unreadable)) else 0
 
 
+def _packaged(opened: Needs, distro: Distro) -> dict[str, list[Path]]:
+    """Give opened names their library. Those that the distro lacks are mostly for other systems."""
+    found: dict[str, set[Path]] = {}
+    for name, files in opened.items():
+        library = distro.library_named(name)
+        if library and not distro.is_libc_package(library):
+            found.setdefault(library, set()).update(files)
+    return {library: sorted(files) for library, files in found.items()}
+
+
 def _print_json(
     distro: Distro,
     arch: str,
     result: ScanResult,
     needs: Needs,
-    packages: list[str],
+    command: str,
     too_new: Needs,
+    opened: Needs,
 ) -> None:
+    def entries(libraries: Needs, files_key: str) -> list[dict[str, object]]:
+        return [
+            {"library": lib, "package": distro.package(lib), files_key: [str(f) for f in files]}
+            for lib, files in libraries.items()
+        ]
+
     report = {
         "distro": distro.id,
         "arch": arch,
         "scanned": result.scanned,
-        "packages": packages,
-        "libraries": [
-            {
-                "library": library,
-                "package": distro.packages.get(library),
-                "needed_by": [str(file) for file in files],
-            }
-            for library, files in needs.items()
-        ],
+        "packages": sorted({package for lib in needs if (package := distro.package(lib))}),
+        "install": command or None,
+        "libraries": entries(needs, "needed_by"),
+        "opened_by_name": entries(opened, "opened_by"),
         "too_new": [
             {"version": symbol, "needed_by": [str(file) for file in files]}
             for symbol, files in too_new.items()
@@ -267,10 +332,16 @@ def _print_table(rows: Sequence[tuple[str, str, list[Path]]]) -> None:
     cells = []
     for package, library, files in rows:
         more = f" (+{len(files) - 1} more)" if len(files) > 1 else ""
-        cells.append((package, _safe(library), _safe(str(files[0])) + more))
+        cells.append((_with_repository(package), _safe(library), _safe(str(files[0])) + more))
     widths = [max(len(row[column]) for row in cells) for column in (0, 1)]
     for package, library, user in cells:
         print("  " + f"{package:<{widths[0]}}  {library:<{widths[1]}}  {user}".lstrip())
+
+
+def _with_repository(package: str) -> str:
+    """libzmq@EPEL -> libzmq (EPEL)"""
+    name, _, repository = package.partition("@")
+    return f"{name} ({repository})" if repository else name
 
 
 def _safe(text: str) -> str:
@@ -281,10 +352,18 @@ def _safe(text: str) -> str:
 
 
 def _version() -> str:
+    from importlib.metadata import PackageNotFoundError, version  # slow, and rarely needed
+
     try:
         return version("sysneeds")
     except PackageNotFoundError:
         return "(not installed)"
+
+
+class _ShowVersion(argparse.Action):
+    def __call__(self, parser: argparse.ArgumentParser, *_: object) -> None:
+        print(f"sysneeds {_version()}")
+        parser.exit()
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -292,13 +371,17 @@ def _parser() -> argparse.ArgumentParser:
         prog="sysneeds",
         description="Find the system packages your project's native binaries need.",
     )
-    parser.add_argument("--version", action="version", version=f"sysneeds {_version()}")
+    parser.add_argument("--version", action=_ShowVersion, nargs=0, help="show it and exit")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    finder = commands.add_parser("find", help="name the package behind a library or an error")
-    finder.add_argument("text", nargs="+", help="a library, an error message, or - for stdin")
+    finder = commands.add_parser(
+        "find", help="name the package behind an error, a library or a C header"
+    )
+    finder.add_argument(
+        "text", nargs="+", help="an error message, a name such as openssl/ssl.h, or - to read a log"
+    )
     finder.add_argument("--distro", help="only this one, for example debian:13")
-    finder.add_argument("--format", choices=("text", "json"), default="text")
+    finder.add_argument("--format", choices=("text", "packages", "json"), default="text")
     finder.set_defaults(run=_find)
 
     common = argparse.ArgumentParser(add_help=False)

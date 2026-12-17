@@ -3,25 +3,26 @@
 # Formats: debian (Contents file), rpm (repository base URL), apk (APKINDEX), arch (files db),
 #   xbps (repodata).
 # Components: where to check that a package still exists, as Ubuntu's Contents keep old ones.
+# Extra: RPM repositories that the user has to enable, in order of preference.
 # Versions: for indexes that do not tell the glibc version. It never changes within a release.
 
 [[distro]]
 id = "debian:11"
 versions = { GLIBC = "2.31" }
 format = "debian"
-urls = ["https://deb.debian.org/debian/dists/bullseye/main/Contents-amd64.gz"]
+urls = ["https://deb.debian.org/debian/dists/bullseye/main/Contents-amd64.gz", "https://deb.debian.org/debian/dists/bullseye/main/Contents-all.gz"]
 
 [[distro]]
 id = "debian:12"
 versions = { GLIBC = "2.36" }
 format = "debian"
-urls = ["https://deb.debian.org/debian/dists/bookworm/main/Contents-amd64.gz"]
+urls = ["https://deb.debian.org/debian/dists/bookworm/main/Contents-amd64.gz", "https://deb.debian.org/debian/dists/bookworm/main/Contents-all.gz"]
 
 [[distro]]
 id = "debian:13"
 versions = { GLIBC = "2.41" }
 format = "debian"
-urls = ["https://deb.debian.org/debian/dists/trixie/main/Contents-amd64.gz"]
+urls = ["https://deb.debian.org/debian/dists/trixie/main/Contents-amd64.gz", "https://deb.debian.org/debian/dists/trixie/main/Contents-all.gz"]
 
 [[distro]]
 id = "ubuntu:20.04"
@@ -98,7 +99,7 @@ urls = [
 ]
 
 # Built from Rocky Linux, which has the same libraries as RHEL, AlmaLinux and CentOS Stream.
-# Only repositories that are enabled by default, so no CRB or EPEL.
+# CRB and EPEL are not enabled by default, so packages from them carry the repository name.
 [[distro]]
 id = "rhel:8"
 format = "rpm"
@@ -106,6 +107,9 @@ urls = [
   "https://dl.rockylinux.org/pub/rocky/8/BaseOS/x86_64/os",
   "https://dl.rockylinux.org/pub/rocky/8/AppStream/x86_64/os",
 ]
+[distro.extra]
+PowerTools = ["https://dl.rockylinux.org/pub/rocky/8/PowerTools/x86_64/os"]
+EPEL = ["https://dl.fedoraproject.org/pub/epel/8/Everything/x86_64"]
 
 [[distro]]
 id = "rhel:9"
@@ -114,6 +118,9 @@ urls = [
   "https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os",
   "https://dl.rockylinux.org/pub/rocky/9/AppStream/x86_64/os",
 ]
+[distro.extra]
+CRB = ["https://dl.rockylinux.org/pub/rocky/9/CRB/x86_64/os"]
+EPEL = ["https://dl.fedoraproject.org/pub/epel/9/Everything/x86_64"]
 
 [[distro]]
 id = "rhel:10"
@@ -122,6 +129,9 @@ urls = [
   "https://dl.rockylinux.org/pub/rocky/10/BaseOS/x86_64/os",
   "https://dl.rockylinux.org/pub/rocky/10/AppStream/x86_64/os",
 ]
+[distro.extra]
+CRB = ["https://dl.rockylinux.org/pub/rocky/10/CRB/x86_64/os"]
+EPEL = ["https://dl.fedoraproject.org/pub/epel/10/Everything/x86_64"]
 
 [[distro]]
 id = "amazonlinux:2023"

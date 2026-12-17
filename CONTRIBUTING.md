@@ -36,10 +36,15 @@ failing test first.
 3. In the pull request, show the output of `dpkg -S`, `dnf provides`, `apk search so:` or
    `pacman -F` that proves it.
 
+A header that leads to the wrong pkg-config module goes in `tools/headers.toml` instead. A module
+that a distro packages without declaring it in its index goes in the `fallback` table of that
+distro in `tools/overrides.toml`.
+
 ## A distro is missing
 
 If it uses one of the known index formats, add it to `tools/distros.toml` and run the builder.
 A new family also needs a parser in `tools/build_index.py` and an install command in
 `src/sysneeds/distro.py`. Add its image to `tools/local_ci.py` and a recipe to `tests/e2e/run.sh`.
 
-The files in `src/sysneeds/data` are generated. Do not edit them by hand.
+The files in `src/sysneeds/data` and `src/sysneeds/headers.txt.gz` are generated. Do not edit them
+by hand.

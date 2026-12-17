@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import glob
 import gzip
-import json
 import os
 import platform
 import re
 import sys
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 
 from .elf import ElfError, read_elf
 from .scan import parse_version
 
 DATA = Path(__file__).parent / "data"
+HEADERS = Path(__file__).parent / "headers.txt.gz"
 
 # Words in braces are for unattended use. With -y alone, apt removes conflicting packages.
 _INSTALL = {
@@ -62,6 +63,41 @@ class UnknownDistro(ValueError):
     pass
 
 
+class Table(Mapping[str, str]):
+    """A map that is searched as text, because parsing it would take far longer."""
+
+    def __init__(self, lines: bytes) -> None:
+        self._lines = lines
+
+    def __getitem__(self, name: str) -> str:
+        key = f"\n{name}\t".encode("utf-8", "surrogateescape")
+        start = self._lines.find(key)
+        if start < 0 or "\n" in name or "\t" in name:
+            raise KeyError(name)
+        start += len(key)
+        return self._lines[start : self._lines.index(b"\n", start)].decode()
+
+    def starting_with(self, prefix: str) -> list[str]:
+        """The names that begin like this, without parsing the others."""
+        start = self._lines.find(f"\n{prefix}".encode("utf-8", "surrogateescape"))
+        names = []
+        while start >= 0 and self._lines.startswith(prefix.encode(), start + 1):
+            end = self._lines.index(b"\n", start + 1)
+            names.append(self._lines[start + 1 : end].decode().partition("\t")[0])
+            start = end
+        return names
+
+    @cached_property
+    def _all(self) -> dict[str, str]:
+        return dict(line.split("\t") for line in self._lines.decode().split("\n") if line)
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(self._all)
+
+    def __len__(self) -> int:
+        return len(self._all)
+
+
 @dataclass(frozen=True)
 class Distro:
     id: str
@@ -80,16 +116,42 @@ class Distro:
     def is_libc_package(self, library: str) -> bool:
         return self.packages.get(library) in _LIBC_PACKAGES
 
+    def package(self, library: str) -> str | None:
+        """The package to install, without the repository it comes from."""
+        package = self.packages.get(library)
+        return package.partition("@")[0] if package else None
+
+    def library_named(self, name: str) -> str | None:
+        """libcairo.so.2 if that is packaged. For cairo, the newest libcairo.so.N."""
+        if ".so." in name:
+            return name if name in self.packages else None
+        prefix = f"lib{name}.so."
+        versions = [
+            library.removeprefix(prefix) for library in self.packages if library.startswith(prefix)
+        ]
+        numbers = [int(version) for version in versions if version.isdecimal()]
+        return f"{prefix}{max(numbers)}" if numbers else None
+
     def install_command(self, packages: Iterable[str], *, unattended: bool) -> str:
-        """Without `unattended` the package manager asks first."""
+        """Without `unattended` the package manager asks first. Packages can be name@repository."""
         words = _INSTALL[self.name].split()
         if not unattended:
             words = [word for word in words if not word.startswith("{")]
-        return " ".join([*(word.strip("{}") for word in words), *sorted(packages)])
+        command = [word.strip("{}") for word in words]
+        names = sorted({package.partition("@")[0] for package in packages})
+        repositories = {package.partition("@")[2] for package in packages} - {""}
+        if not repositories:
+            return " ".join([*command, *names])
+        # EPEL packages expect this one to be enabled too. It was renamed after RHEL 8.
+        builder = "powertools" if self.id == "rhel:8" else "crb"
+        steps = [[*command, f"--enablerepo={builder}", *names]]
+        if "EPEL" in repositories:
+            steps.insert(0, [*command, "epel-release"])
+        return " && ".join(" ".join(step) for step in steps)
 
 
 def supported() -> list[str]:
-    names = (path.name.removesuffix(".json.gz") for path in DATA.glob("*.json.gz"))
+    names = (path.name.removesuffix(".txt.gz") for path in DATA.glob("*.txt.gz"))
     return sorted((name.replace("-", ":", 1) for name in names), key=_sort_key)
 
 
@@ -102,9 +164,14 @@ def find_distro(wanted: str) -> Distro:
         if name == candidate_name and (
             not version or version == release or version.startswith(release + ".")
         ):
-            path = DATA / f"{candidate.replace(':', '-')}.json.gz"
-            return Distro(candidate, **json.loads(gzip.decompress(path.read_bytes())))
+            path = DATA / f"{candidate.replace(':', '-')}.txt.gz"
+            return Distro(candidate, *read_table(path))
     raise UnknownDistro(f"unknown distro {wanted!r}, choose from: {', '.join(supported())}")
+
+
+def read_table(path: Path) -> tuple[Table, dict[str, str]]:
+    header, _, lines = gzip.decompress(path.read_bytes()).partition(b"\n")
+    return Table(b"\n" + lines), dict(item.split("=") for item in header.decode().split())
 
 
 def _sort_key(distro: str) -> tuple[str, list[int]]:
