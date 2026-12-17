@@ -1,0 +1,127 @@
+import gzip
+import json
+import re
+import subprocess
+import sys
+
+import pytest
+from elfbuilder import write_elf
+
+from sysneeds import cli, distro
+
+
+@pytest.fixture(autouse=True)
+def fake_system(tmp_path_factory, monkeypatch):
+    data = tmp_path_factory.mktemp("data")
+    for name, package in (("debian-13", "libgl1"), ("alpine-3.25", "mesa-gl")):
+        index = {"libGL.so.1": package, "libnsl.so.1": "libc6", "libX.so.1": package}
+        (data / f"{name}.json.gz").write_bytes(gzip.compress(json.dumps(index).encode()))
+    monkeypatch.setattr(distro, "DATA", data)
+    monkeypatch.setattr(cli, "host_distro_id", lambda: "debian:13")
+    monkeypatch.setattr(cli, "library_directories", lambda: [])
+    monkeypatch.setattr(cli, "host_arch", lambda: "x86_64")
+
+
+def run(capsys, *args):
+    code = cli.main([str(a) for a in args])
+    out, err = capsys.readouterr()
+    return code, out, err
+
+
+def test_scan_prints_the_install_command_and_the_reason(tmp_path, capsys):
+    write_elf(tmp_path / "cv2/cv2.abi3.so", ["libGL.so.1", "libc.so.6"])
+    code, out, _ = run(capsys, "scan", tmp_path, "--distro", "debian:13")
+    assert code == 0
+    assert "apt-get install -y --no-install-recommends libgl1\n" in out
+    assert re.search(r"libgl1\s+libGL\.so\.1\s+\S+/cv2/cv2\.abi3\.so", out)
+
+
+def test_scan_defaults_to_this_machines_distro(tmp_path, capsys):
+    write_elf(tmp_path / "x.so", ["libGL.so.1"])
+    assert "libgl1" in run(capsys, "scan", tmp_path)[1]
+
+
+def test_packages_format_is_ready_for_command_substitution(tmp_path, capsys):
+    write_elf(tmp_path / "x.so", ["libGL.so.1", "libX.so.1", "libcuda.so.1"])
+    code, out, err = run(capsys, "scan", tmp_path, "--distro=alpine", "--format=packages")
+    assert (code, out) == (0, "mesa-gl\n")
+    assert "libcuda.so.1" in err
+
+
+def test_json_format(tmp_path, capsys):
+    write_elf(tmp_path / "x.so", ["libGL.so.1", "libcuda.so.1"])
+    report = json.loads(run(capsys, "scan", tmp_path, "--format=json")[1])
+    assert report == {
+        "distro": "debian:13",
+        "arch": "x86_64",
+        "scanned": 1,
+        "packages": ["libgl1"],
+        "libraries": [
+            {"library": "libGL.so.1", "package": "libgl1", "needed_by": [str(tmp_path / "x.so")]},
+            {"library": "libcuda.so.1", "package": None, "needed_by": [str(tmp_path / "x.so")]},
+        ],
+        "skipped": {"other_arch": 0, "other_libc": 0, "unreadable": 0},
+    }
+
+
+def test_libraries_inside_the_libc_package_are_not_listed(tmp_path, capsys):
+    write_elf(tmp_path / "x.so", ["libnsl.so.1"])
+    assert "No system packages needed" in run(capsys, "scan", tmp_path)[1]
+
+
+def test_check_fails_when_a_library_is_missing(tmp_path, capsys):
+    write_elf(tmp_path / "x.so", ["libGL.so.1"])
+    code, out, _ = run(capsys, "check", tmp_path)
+    assert code == 1 and "libgl1" in out
+
+
+def test_check_passes_when_everything_is_present(tmp_path, capsys, monkeypatch):
+    write_elf(tmp_path / "app/x.so", ["libGL.so.1"])
+    write_elf(tmp_path / "sys/libGL.so.1")
+    monkeypatch.setattr(cli, "library_directories", lambda: [tmp_path / "sys"])
+    assert run(capsys, "check", tmp_path / "app")[0] == 0
+
+
+def test_check_still_works_on_an_unsupported_distro(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "host_distro_id", lambda: None)
+    write_elf(tmp_path / "x.so", ["libGL.so.1"])
+    code, out, _ = run(capsys, "check", tmp_path)
+    assert code == 1 and "libGL.so.1" in out
+
+
+def test_scan_needs_a_distro_when_the_host_is_unsupported(tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(cli, "host_distro_id", lambda: None)
+    code, _, err = run(capsys, "scan", tmp_path)
+    assert code == 2 and "--distro" in err
+
+
+def test_glibc_only_project_fails_on_alpine(tmp_path, capsys):
+    write_elf(tmp_path / "x.so", ["libc.so.6"])
+    code, _, err = run(capsys, "scan", tmp_path, "--distro", "alpine:3.25")
+    assert code == 1 and "glibc" in err and "musl" in err
+
+
+def test_bad_arguments_exit_2(tmp_path, capsys):
+    assert run(capsys, "scan", tmp_path / "nope")[0] == 2
+    assert run(capsys, "scan", tmp_path, "--distro", "beos")[0] == 2
+
+
+def test_names_from_binaries_cannot_inject_terminal_or_ci_commands(tmp_path, capsys):
+    write_elf(tmp_path / "x.so", ["lib\n::error::pwned\x1b[2J.so"])
+    for fmt in ("text", "packages", "json"):
+        _, out, err = run(capsys, "scan", tmp_path, f"--format={fmt}")
+        assert "\n::error" not in out + err and "\x1b" not in out + err
+
+
+def test_module_entry_point():
+    result = subprocess.run(
+        [sys.executable, "-m", "sysneeds", "--version"], capture_output=True, text=True
+    )
+    assert result.returncode == 0 and result.stdout.startswith("sysneeds ")
+
+
+def test_check_does_not_pass_when_something_could_not_be_read(tmp_path, capsys):
+    (tmp_path / "bad.so").write_bytes(b"\x7fELF\x02\x01")
+    code, out, _ = run(capsys, "check", tmp_path)
+    assert code == 1
+    assert "bad.so" in out and "Nothing is missing" not in out

@@ -1,0 +1,113 @@
+import gzip
+import io
+import tarfile
+
+import pytest
+
+pytest.importorskip("tomllib", reason="the index builder needs Python 3.11+")
+
+import build_index as bi
+
+
+def gz(text):
+    return io.BytesIO(gzip.compress(text.encode()))
+
+
+def tgz(files):
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as tar:
+        for name, text in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(text.encode())
+            tar.addfile(info, io.BytesIO(text.encode()))
+    out.seek(0)
+    return out
+
+
+def test_debian_contents_keeps_only_default_library_directories():
+    source = gz(
+        "usr/lib/x86_64-linux-gnu/libGL.so.1\t  libs/libgl1\n"
+        "lib/x86_64-linux-gnu/libcap.so.2   universe/libs/libcap2\n"
+        "usr/lib/x86_64-linux-gnu/samba/libprivate.so.0 libs/samba-libs\n"
+        "usr/share/doc/a file/libfake.so.1 doc/fake\n"
+    )
+    assert set(bi.parse_debian(source)) == {("libGL.so.1", "libgl1"), ("libcap.so.2", "libcap2")}
+
+
+def test_debian_contents_splits_shared_ownership():
+    source = gz("usr/lib/x86_64-linux-gnu/libx.so.1 libs/b,universe/libs/a\n")
+    assert set(bi.parse_debian(source)) == {("libx.so.1", "a"), ("libx.so.1", "b")}
+
+
+def test_debian_ignores_unversioned_links_from_dev_packages():
+    source = gz(
+        "usr/lib/x86_64-linux-gnu/libGL.so libs/libgl-dev\n"
+        "usr/lib/x86_64-linux-gnu/libodd.so libs/libodd\n"
+    )
+    assert set(bi.parse_debian(source)) == {("libodd.so", "libodd")}
+
+
+def test_fedora_reads_64bit_unversioned_provides_only():
+    xml = """<metadata xmlns="http://linux.duke.edu/metadata/common"
+      xmlns:rpm="http://linux.duke.edu/metadata/rpm">
+      <package type="rpm"><name>libglvnd-glx</name><arch>x86_64</arch><format><rpm:provides>
+        <rpm:entry name="libGL.so.1()(64bit)"/><rpm:entry name="libGL.so.1(V1)(64bit)"/>
+      </rpm:provides><rpm:requires><rpm:entry name="libX11.so.6()(64bit)"/></rpm:requires>
+      </format></package>
+      <package type="rpm"><name>libglvnd-glx</name><arch>i686</arch><format><rpm:provides>
+        <rpm:entry name="libOLD.so.1"/></rpm:provides></format></package></metadata>"""
+    assert set(bi.parse_fedora(io.BytesIO(xml.encode()))) == {("libGL.so.1", "libglvnd-glx")}
+
+
+def test_alpine_reads_so_provides():
+    index = "P:libpq\nV:1\np:so:libpq.so.5=5.19 cmd:x=1\n\nP:nolibs\nV:1\n\n"
+    assert set(bi.parse_alpine(tgz({"APKINDEX": index}))) == {("libpq.so.5", "libpq")}
+
+
+def test_arch_reads_name_from_desc_whatever_the_member_order():
+    files = {
+        "libglvnd-1.7.0-1/files": "%FILES%\nusr/lib/\nusr/lib/libGL.so.1\nusr/lib/x/liba.so.1\n",
+        "libglvnd-1.7.0-1/desc": "%FILENAME%\nf\n\n%NAME%\nlibglvnd\n",
+    }
+    assert set(bi.parse_arch(tgz(files))) == {("libGL.so.1", "libglvnd")}
+
+
+def test_two_part_sonames_survive_next_to_a_shorter_link():
+    # The real SONAME here is libbz2.so.1.0, even though libbz2.so.1 exists too.
+    pairs = [("libbz2.so.1", "libbz2-1.0"), ("libbz2.so.1.0", "libbz2-1.0")]
+    assert bi.build(pairs, {}) == dict(pairs)
+
+
+@pytest.mark.parametrize(
+    ("soname", "packages", "expected"),
+    [
+        ("libcurl.so.4", ["firebird-utils", "libcurl4t64"], "libcurl4t64"),
+        ("libssl.so.3", ["aaa", "openssl-libs"], "openssl-libs"),
+        ("libfoo.so.1", ["foo-dev", "zfoo-libs"], "zfoo-libs"),
+        ("libq.so.1", ["bbb", "aaa"], "aaa"),
+    ],
+)
+def test_ambiguous_sonames_prefer_the_library_package(soname, packages, expected):
+    assert bi.build([(soname, p) for p in packages], {})[soname] == expected
+
+
+def test_overrides_win():
+    assert bi.build([("libblas.so.3", "x")], {"libblas.so.3": "libblas3"}) == {
+        "libblas.so.3": "libblas3"
+    }
+
+
+def test_output_is_reproducible(tmp_path):
+    bi.write(tmp_path / "a.gz", {"b": "1", "a": "2"})
+    bi.write(tmp_path / "b.gz", {"a": "2", "b": "1"})
+    assert (tmp_path / "a.gz").read_bytes() == (tmp_path / "b.gz").read_bytes()
+
+
+def test_refuses_to_publish_a_suspiciously_small_index():
+    with pytest.raises(SystemExit, match="only 1 libraries"):
+        bi.ensure_plausible("debian:13", {"libc.so.6": "libc6"})
+
+
+def test_rejects_package_names_that_could_reach_a_shell():
+    with pytest.raises(SystemExit, match="invalid package name"):
+        bi.build([("liba.so.1", "x;rm")], {})

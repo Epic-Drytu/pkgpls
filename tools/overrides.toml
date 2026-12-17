@@ -1,0 +1,11 @@
+# Libraries the distro index cannot answer correctly, by distro name.
+# Explain each entry: what goes wrong without it.
+
+[debian]
+# Installed in a private directory and linked into place by update-alternatives.
+"libblas.so.3" = "libblas3"
+"liblapack.so.3" = "liblapack3"
+
+[ubuntu]
+"libblas.so.3" = "libblas3"
+"liblapack.so.3" = "liblapack3"

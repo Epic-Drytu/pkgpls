@@ -1,0 +1,163 @@
+"""Find which shared libraries a set of files expects the system to provide."""
+
+from __future__ import annotations
+
+import os
+from collections import defaultdict
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from fnmatch import fnmatchcase
+from pathlib import Path
+
+from .elf import Elf, ElfError, read_elf
+
+_GLIBC = {
+    "libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt.so.1", "libutil.so.1",
+    "libresolv.so.2", "libanl.so.1", "libmvec.so.1",
+}  # fmt: skip
+
+
+@dataclass
+class ScanResult:
+    needs: dict[str, list[Path]] = field(default_factory=dict)
+    """Library name -> files that need it, for libraries not found among the scanned files."""
+    scanned: int = 0
+    skipped_arch: int = 0
+    skipped_libc: int = 0
+    unreadable: list[Path] = field(default_factory=list)
+
+    @property
+    def wrong_libc(self) -> bool:
+        """Every candidate was built for the other C library, so nothing here can run."""
+        return self.skipped_libc > 0 and self.scanned == 0
+
+
+def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] = ()) -> ScanResult:
+    result = ScanResult()
+    queue: list[tuple[Path, Elf, list[Path]]] = []
+    bundled: set[str] = set()
+    seen: set[Path] = set()
+
+    def load(path: Path, inherited: list[Path]) -> None:
+        try:
+            elf = read_elf(path)
+        except (ElfError, OSError):
+            if not _matches(str(path), ignore):
+                result.unreadable.append(path)
+            return
+        if elf is None:
+            return
+        if elf.arch != arch:
+            result.skipped_arch += 1
+        elif _libc_of(elf) not in (None, libc):
+            result.skipped_libc += 1
+        else:
+            bundled.update({path.name, elf.soname or path.name})
+            real = path.resolve()
+            # A link only adds a name. Its target counts when it is itself among the files.
+            if real not in seen and not path.is_symlink():
+                seen.add(real)
+                queue.append((path, elf, [*_origin_directories(real, elf), *inherited]))
+
+    for path in _files(paths, result.unreadable):
+        load(path, [])
+
+    needs: dict[str, list[Path]] = defaultdict(list)
+    for path, elf, directories in queue:  # grows while bundled libraries are followed
+        result.scanned += 1
+        if _matches(str(path), ignore):
+            continue
+        for library in elf.needed:
+            if library in bundled or _is_libc(library) or _matches(library, ignore):
+                continue
+            found = _locate(library, directories, arch)
+            if found:
+                bundled.add(library)
+                load(found.resolve(), directories)
+            else:
+                needs[library].append(path)
+    result.needs = {
+        library: sorted(needs[library]) for library in sorted(needs) if library not in bundled
+    }
+    return result
+
+
+def find_missing(
+    needs: Mapping[str, list[Path]], *, arch: str, directories: Sequence[Path]
+) -> dict[str, list[Path]]:
+    """Keep only the needs this machine cannot satisfy."""
+    missing = {}
+    for library, files in needs.items():
+        if _locate(library, directories, arch):
+            continue
+        unsatisfied = [f for f in files if not _locate(library, _absolute_directories(f), arch)]
+        if unsatisfied:
+            missing[library] = unsatisfied
+    return missing
+
+
+def _files(paths: Iterable[Path], unreadable: list[Path]) -> Iterator[Path]:
+    def report(error: OSError) -> None:
+        unreadable.append(Path(error.filename))
+
+    seen: set[Path] = set()
+    for root in paths:
+        if root.is_dir():
+            found: Iterator[Path] = (
+                Path(d, name)
+                for d, _, names in os.walk(root, onerror=report)
+                for name in sorted(names)
+            )
+        else:
+            found = iter((root.resolve(),))  # an explicit link means its target
+        for path in found:
+            # is_file() follows links and rejects FIFOs and devices, which could block on open.
+            if path.is_file() and path not in seen:
+                seen.add(path)
+                yield path
+
+
+def _locate(library: str, directories: Iterable[Path], arch: str) -> Path | None:
+    for directory in directories:
+        candidate = directory / library
+        try:
+            elf = read_elf(candidate) if candidate.is_file() else None
+        except (ElfError, OSError):
+            continue
+        if elf is not None and elf.arch == arch:
+            return candidate
+    return None
+
+
+def _origin_directories(path: Path, elf: Elf) -> list[Path]:
+    origin = str(path.parent)
+    return [
+        Path(entry.replace("${ORIGIN}", origin).replace("$ORIGIN", origin))
+        for entry in elf.search_path
+        if "ORIGIN" in entry
+    ]
+
+
+def _absolute_directories(path: Path) -> list[Path]:
+    elf = read_elf(path)
+    return [Path(entry) for entry in elf.search_path if entry.startswith("/")] if elf else []
+
+
+def _is_libc(library: str) -> bool:
+    return _library_libc(library) is not None
+
+
+def _libc_of(elf: Elf) -> str | None:
+    return next((libc for name in elf.needed if (libc := _library_libc(name))), None)
+
+
+def _library_libc(library: str) -> str | None:
+    if library in _GLIBC or library.startswith(("ld-linux", "ld64.so")):
+        return "glibc"
+    if library == "libc.so" or library.startswith(("libc.musl-", "ld-musl-")):
+        return "musl"
+    return None
+
+
+def _matches(text: str, patterns: Sequence[str]) -> bool:
+    return any(fnmatchcase(text, pattern) for pattern in patterns)

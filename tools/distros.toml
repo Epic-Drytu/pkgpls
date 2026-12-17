@@ -1,0 +1,71 @@
+# Supported distros. To add a release, add an entry and run:
+#   python tools/build_index.py <id>
+# Formats: debian (Contents file), fedora (repository base URL), alpine (APKINDEX), arch (files db).
+
+[[distro]]
+id = "debian:12"
+format = "debian"
+urls = ["https://deb.debian.org/debian/dists/bookworm/main/Contents-amd64.gz"]
+
+[[distro]]
+id = "debian:13"
+format = "debian"
+urls = ["https://deb.debian.org/debian/dists/trixie/main/Contents-amd64.gz"]
+
+[[distro]]
+id = "ubuntu:22.04"
+format = "debian"
+urls = [
+  "https://archive.ubuntu.com/ubuntu/dists/jammy/Contents-amd64.gz",
+  "https://archive.ubuntu.com/ubuntu/dists/jammy-updates/Contents-amd64.gz",
+]
+
+[[distro]]
+id = "ubuntu:24.04"
+format = "debian"
+urls = [
+  "https://archive.ubuntu.com/ubuntu/dists/noble/Contents-amd64.gz",
+  "https://archive.ubuntu.com/ubuntu/dists/noble-updates/Contents-amd64.gz",
+]
+
+[[distro]]
+id = "ubuntu:26.04"
+format = "debian"
+urls = [
+  "https://archive.ubuntu.com/ubuntu/dists/resolute/Contents-amd64.gz",
+  "https://archive.ubuntu.com/ubuntu/dists/resolute-updates/Contents-amd64.gz",
+]
+
+[[distro]]
+id = "fedora:44"
+format = "fedora"
+urls = ["https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Everything/x86_64/os"]
+
+[[distro]]
+id = "fedora:45"
+format = "fedora"
+urls = ["https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/os"]
+
+[[distro]]
+id = "alpine:3.24"
+format = "alpine"
+urls = [
+  "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/APKINDEX.tar.gz",
+  "https://dl-cdn.alpinelinux.org/alpine/v3.24/community/x86_64/APKINDEX.tar.gz",
+]
+
+[[distro]]
+id = "alpine:3.25"
+format = "alpine"
+urls = [
+  "https://dl-cdn.alpinelinux.org/alpine/v3.25/main/x86_64/APKINDEX.tar.gz",
+  "https://dl-cdn.alpinelinux.org/alpine/v3.25/community/x86_64/APKINDEX.tar.gz",
+]
+
+[[distro]]
+id = "arch"
+format = "arch"
+urls = [
+  "https://geo.mirror.pkgbuild.com/core/os/x86_64/core.files.tar.gz",
+  "https://geo.mirror.pkgbuild.com/extra/os/x86_64/extra.files.tar.gz",
+]

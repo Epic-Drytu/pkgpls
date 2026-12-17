@@ -1,0 +1,30 @@
+name: Refresh package maps
+on:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python tools/build_index.py
+      - name: Open a pull request if anything changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet -- src/sysneeds/data && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C refresh-package-maps
+          git commit -m "Refresh package maps" -- src/sysneeds/data
+          git push -f origin refresh-package-maps
+          gh pr view refresh-package-maps --json state --jq .state | grep -q OPEN ||
+            gh pr create --head refresh-package-maps --title "Refresh package maps" \
+              --body "Rebuilt from the official distro indexes by tools/build_index.py."

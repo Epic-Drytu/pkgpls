@@ -1,0 +1,55 @@
+name: sysneeds
+description: Find the system packages your project's native binaries need, on any Linux distro.
+author: sysneeds contributors
+branding:
+  icon: package
+  color: blue
+inputs:
+  paths:
+    description: Files or directories to read, one per line.
+    required: true
+  distro:
+    description: "Distro to look up, for example debian:13. Empty means the runner's own."
+    default: ""
+  command:
+    description: "scan lists the packages a distro needs. check fails if the runner lacks a library."
+    default: scan
+  ignore:
+    description: Libraries or files to skip, one glob per line.
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      # Inputs go through the environment so their content is never run as shell code.
+      env:
+        INPUT_PATHS: ${{ inputs.paths }}
+        INPUT_DISTRO: ${{ inputs.distro }}
+        INPUT_COMMAND: ${{ inputs.command }}
+        INPUT_IGNORE: ${{ inputs.ignore }}
+        PYTHONPATH: ${{ github.action_path }}/src
+      run: |
+        case "$INPUT_COMMAND" in
+          scan | check) ;;
+          *) echo "command must be scan or check" >&2; exit 2 ;;
+        esac
+        args=()
+        if [[ -n "$INPUT_DISTRO" ]]; then
+          if [[ "$INPUT_COMMAND" == check ]]; then
+            echo "check always looks at the runner, remove the distro input" >&2
+            exit 2
+          fi
+          args+=("--distro=$INPUT_DISTRO")
+        fi
+        while IFS= read -r line; do
+          [[ -z "$line" ]] || args+=("--ignore=$line")
+        done <<< "$INPUT_IGNORE"
+        args+=(--)
+        while IFS= read -r line; do
+          [[ -z "$line" ]] || args+=("$line")
+        done <<< "$INPUT_PATHS"
+        status=0
+        report=$(python3 -m sysneeds "$INPUT_COMMAND" "${args[@]}" 2>&1) || status=$?
+        echo "$report"
+        { echo '```text'; echo "$report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        exit "$status"
