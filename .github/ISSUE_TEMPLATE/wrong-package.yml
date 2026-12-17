@@ -1,0 +1,31 @@
+name: Wrong or missing package
+description: sysneeds named the wrong package, or said a library is not packaged
+labels: [package-map]
+body:
+  - type: input
+    id: distro
+    attributes:
+      label: Distro
+      placeholder: debian:13
+    validations:
+      required: true
+  - type: input
+    id: library
+    attributes:
+      label: Library
+      placeholder: libodbc.so.2
+    validations:
+      required: true
+  - type: input
+    id: expected
+    attributes:
+      label: Correct package
+      placeholder: libodbc2
+  - type: textarea
+    id: proof
+    attributes:
+      label: What the distro says
+      description: Output of `dpkg -S`, `apt-file search`, `dnf provides`, `apk search so:` or `pacman -F`.
+      render: text
+    validations:
+      required: true

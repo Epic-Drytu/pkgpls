@@ -1,76 +1,110 @@
 # sysneeds
 
-**Know which system packages your project needs before production tells you.**
+[![CI](https://github.com/lucas-gonzales-dev/sysneeds/actions/workflows/ci.yml/badge.svg)](https://github.com/lucas-gonzales-dev/sysneeds/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/LICENSE)
 
-`pip install` succeeds, the image builds, and then:
-
-```text
-ImportError: libodbc.so.2: cannot open shared object file: No such file or directory
-```
-
-Native modules expect libraries that pip and npm do not install, and every distro gives the
-package a different name. `sysneeds` reads your binaries and tells you what to install:
+**Find the system packages your project's native binaries need, on any Linux distro.**
 
 ```console
-$ sysneeds scan .venv --distro debian:13
-Needed on debian:13 (1 native file scanned):
+$ python -c 'import pyodbc'
+ImportError: libodbc.so.2: cannot open shared object file: No such file or directory
 
-  libgcc-s1   libgcc_s.so.1   .venv/lib/python3.13/site-packages/pyodbc.cpython-313-x86_64-linux-gnu.so
-  libodbc2    libodbc.so.2    .venv/lib/python3.13/site-packages/pyodbc.cpython-313-x86_64-linux-gnu.so
-  libstdc++6  libstdc++.so.6  .venv/lib/python3.13/site-packages/pyodbc.cpython-313-x86_64-linux-gnu.so
+$ sysneeds check .venv
+Missing on ubuntu:24.04 (1 native file scanned):
 
-apt-get install -y --no-install-recommends libgcc-s1 libodbc2 libstdc++6
+  libodbc2  libodbc.so.2  .venv/lib/python3.12/site-packages/pyodbc.cpython-312-x86_64-linux-gnu.so
+
+apt-get install -y --no-install-recommends libodbc2
 ```
 
-Ask for `--distro fedora` or `--distro arch` on the same machine and you get their names. Alpine
-uses another C library, so it needs an environment installed for musl. Given a glibc one,
-`sysneeds` says that it cannot run there.
+Deploying somewhere else? Ask about that distro from the machine you are on:
 
-- **Any distro from any machine.** Debian, Ubuntu, Fedora, Alpine and Arch, with no container.
-- **Never runs your binaries.** Files are parsed, not loaded.
-- **Offline.** The maps come from the official distro indexes and ship inside the package.
-- **Small.** Pure Python 3.10+, no dependencies, about 1 MB.
+```console
+$ sysneeds scan .venv --distro fedora:45
+Needed on fedora:45 (1 native file scanned):
+
+  libgcc     libgcc_s.so.1   .venv/lib/python3.12/site-packages/pyodbc.cpython-312-x86_64-linux-gnu.so
+  libstdc++  libstdc++.so.6  .venv/lib/python3.12/site-packages/pyodbc.cpython-312-x86_64-linux-gnu.so
+  unixODBC   libodbc.so.2    .venv/lib/python3.12/site-packages/pyodbc.cpython-312-x86_64-linux-gnu.so
+
+dnf install -y libgcc libstdc++ unixODBC
+```
+
+## The gap it fills
+
+pip, npm and release archives ship compiled code that links to system libraries, but they cannot
+install those libraries or tell you about them. The install succeeds and the program fails when it
+first loads the module, often in a slim container image that lacks what your laptop has.
+
+The library name in the error is not a package name, and each distro has its own: `libodbc.so.2` is
+in `libodbc2` on Debian, `unixODBC` on Fedora and `unixodbc` on Arch. Projects that meet this often
+end up maintaining the list by hand. Playwright, for one, keeps
+[a table of over a thousand lines](https://github.com/microsoft/playwright/blob/main/packages/playwright-core/src/server/registry/nativeDeps.ts)
+for Ubuntu and Debian.
+
+The answer already exists in two places: every binary lists the libraries it needs, and every distro
+publishes which package has each library. `sysneeds` joins the two.
+
+- **No container or root needed**, whichever distro you ask about.
+- **Your binaries are never run.** They are only parsed.
+- **Works offline.** The package maps ship with the tool.
+- **Pure Python 3.10+, no dependencies**, about 1 MB.
 
 ## Install
 
 ```bash
-pipx install sysneeds
+pipx install git+https://github.com/lucas-gonzales-dev/sysneeds
 ```
 
-## Use it
+Supported targets: Debian 12 and 13, Ubuntu 22.04, 24.04 and 26.04, Fedora 44 and 45, Alpine 3.24
+and 3.25, and Arch.
 
-**Fail the image build instead of the deploy.** `check` looks at the current system and exits 1
-when a library is missing:
+## Usage
+
+### Stop a broken image at build time
+
+`check` looks at the system it runs on and exits 1 when a library is missing:
 
 ```dockerfile
-RUN pip install -r requirements.txt
-RUN pip install sysneeds && sysneeds check /usr/local/lib/python3.13/site-packages
+FROM python:3.13-slim
+RUN apt-get update && apt-get install -y --no-install-recommends git libodbc2
+RUN pip install pyodbc
+RUN pip install git+https://github.com/lucas-gonzales-dev/sysneeds \
+ && sysneeds check /usr/local/lib/python3.13/site-packages
 ```
 
-**Get only the package names**, for scripts:
+### Feed a script
 
 ```bash
 apt-get install -y $(sysneeds scan .venv --distro debian:13 --format packages)
 ```
 
-**In GitHub Actions**, with a report in the job summary:
+`--format json` adds the library and the files behind each package.
+
+### List only what you load
+
+Scanning a directory includes plugins you may never use. Point at one file, and `sysneeds` follows
+only the libraries that file loads. An application that imports `QtWidgets` needs 12 packages on
+Debian 13, against 72 for all of PyQt6:
+
+```bash
+sysneeds scan .venv/lib/python3.12/site-packages/PyQt6/QtWidgets.abi3.so --distro debian:13
+```
+
+### GitHub Actions
+
+The report also goes to the job summary:
 
 ```yaml
-- uses: lucas-gonzales-dev/sysneeds@v0.1.0
+- uses: lucas-gonzales-dev/sysneeds@main # pin a commit or a release
   with:
     paths: .venv
     distro: debian:13
 ```
 
-**Only what your app really loads.** A directory scan includes optional plugins. Point at one
-file and `sysneeds` follows just the libraries it loads. For PyQt6, that is 12 packages for
-Widgets instead of more than 50 for the whole bundle:
+### Reference
 
-```bash
-sysneeds scan .venv/lib/python3.13/site-packages/PyQt6/Qt6/lib/libQt6Widgets.so.6
-```
-
-It works on anything made of ELF files: virtualenvs, `node_modules`, unpacked releases, plugins.
+Both commands take any mix of files and directories: virtualenvs, `node_modules`, unpacked releases.
 
 | Option | Meaning |
 |---|---|
@@ -82,54 +116,64 @@ It works on anything made of ELF files: virtualenvs, `node_modules`, unpacked re
 | Exit code | Meaning |
 |---|---|
 | 0 | Done. For `check`, nothing is missing |
-| 1 | `check` found missing libraries or unreadable files, or the files are built for the wrong C library |
+| 1 | `check` found missing libraries or unreadable files, or the files are built for another C library |
 | 2 | Wrong arguments |
 
-## How it compares
+## How it works
 
-| | sysneeds | `ldd` + `apt-file` | `auditwheel` |
-|---|---|---|---|
-| Names the package to install | yes | yes, one library at a time | no |
-| Answers for another distro | yes | no | no |
-| Reads files without the loader | yes | no, `ldd` invokes it | yes |
-| Purpose | what to install | debugging one machine | making wheels portable |
+1. Find the ELF files and read the libraries each one declares (`DT_NEEDED`).
+2. Set aside the libraries that come with your project, and the C library itself.
+3. Look up the rest in a map from library to package. `check` first drops those the system has.
 
-Median of 5 runs on a 2-core machine, against running `ldd` on every native file:
+The maps are built by [`tools/build_index.py`](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/tools/build_index.py)
+from the indexes that the distros publish, and a weekly job proposes an update when they change.
+
+### Accuracy
+
+- The Ubuntu 24.04 map was compared with `dpkg -S` for the 954 libraries of a desktop install. 952
+  name the same package and 2 name an equivalent one (`libjack0` for `libjack-jackd2-0`).
+- On 11 PyPI packages with 815 native files, `check` finds the same missing libraries as `ldd` in 10.
+  In the other, pygame, `ldd` reports 25 libraries that are inside the wheel, because it looks at
+  each file alone. pygame imports fine on that machine.
+
+### Speed
+
+Median of 5 runs on a 2-core machine, against running `ldd` on each native file:
 
 | | Native files | `sysneeds check` | `ldd` |
 |---|---|---|---|
+| pyodbc | 1 | 0.16 s | 0.01 s |
 | pillow | 26 | 0.20 s | 0.19 s |
 | opencv-python | 39 | 0.20 s | 0.44 s |
 | PyQt6-Qt6 | 255 | 0.58 s | 3.37 s |
 | vtk | 376 | 0.43 s | 4.62 s |
-| 11 PyPI packages together | 815 | 0.88 s | 9.81 s |
-
-For a single file `ldd` is faster, because Python takes longer to start (0.16 s against 0.01 s).
-
-Both found the same missing libraries in 10 of those 11 packages. In the other, pygame, `ldd`
-reported 25 libraries that are inside the wheel, because it looks at each file alone. pygame
-imports fine on that machine.
-
-The Ubuntu 24.04 map was compared with `dpkg -S` for all 954 libraries of a desktop install: 952
-name the same package and 2 name an equivalent one (`libjack0` for `libjack-jackd2-0`).
+| All 11 packages | 815 | 0.88 s | 9.81 s |
 
 ## Limits
 
-- **Libraries opened at run time with `dlopen`** (`ctypes`, `cffi`, many GPU stacks) are not
-  recorded in the file, so they cannot be seen. A clean result is not a proof.
-- **Optional plugins look required.** A Qt bundle carries database drivers you may never load.
-  Scan the file you load instead of the directory, or `--ignore` the plugins.
-- **A library found anywhere in the scanned files counts as bundled.** Scan one environment at a
-  time.
-- **The maps are built from x86-64 indexes.** Package names are nearly always the same on other
-  CPUs.
-- **Versions are not compared.** `GLIBC_2.38 not found` is another problem, which
-  [bincompat](https://github.com/alexander-src/bincompat) covers.
+- **Libraries opened with `dlopen` are invisible**, because the file does not declare them. This
+  includes most uses of `ctypes` and `cffi`, and many GPU stacks. A clean result is not a proof.
+- **Any library found among the scanned files counts as bundled.** Scan one environment at a time.
+- **Alpine needs files built for musl.** Given an environment installed on Debian, `sysneeds` says
+  that it cannot run there instead of listing packages.
+- **The maps come from x86-64 indexes.** Package names are nearly always the same on other CPUs.
+- **Symbol versions are not compared.** For `GLIBC_2.38 not found`, see
+  [bincompat](https://github.com/alexander-src/bincompat).
+
+## Related tools
+
+- `ldd` with `apt-file`, `dnf provides` or `pacman -F` answers the same question by hand, one library
+  at a time, for the distro you are on.
+- [auditwheel](https://github.com/pypa/auditwheel) is for publishing wheels: it bundles libraries so
+  that users do not need them.
 
 ## Contributing
 
-Wrong package name? Missing distro? Both are small changes: see [CONTRIBUTING.md](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/CONTRIBUTING.md).
+A wrong package name is a one-line fix, and a new release of a known distro is a few lines. See
+[CONTRIBUTING.md](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/CONTRIBUTING.md), or
+[open an issue](https://github.com/lucas-gonzales-dev/sysneeds/issues/new/choose) with the output
+you got.
 
 ## License
 
-MIT
+[MIT](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/LICENSE)

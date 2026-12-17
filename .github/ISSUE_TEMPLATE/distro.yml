@@ -1,0 +1,16 @@
+name: New distro or release
+description: Ask for a distro that is not supported yet
+labels: [distro]
+body:
+  - type: input
+    id: distro
+    attributes:
+      label: Distro and release
+      placeholder: opensuse:16.0
+    validations:
+      required: true
+  - type: input
+    id: index
+    attributes:
+      label: Public package index
+      description: The URL that lists which package has each file or library, if you know it.

@@ -1,0 +1,31 @@
+name: Bug
+description: A library was missed, reported by mistake, or the tool failed
+labels: [bug]
+body:
+  - type: textarea
+    id: command
+    attributes:
+      label: Command and output
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: If a library was missed, include the error your program shows.
+    validations:
+      required: true
+  - type: input
+    id: project
+    attributes:
+      label: Package that shows the problem
+      description: A public package makes it much easier to reproduce.
+      placeholder: pyodbc 5.5.0 from PyPI
+  - type: input
+    id: version
+    attributes:
+      label: sysneeds version and distro
+      placeholder: sysneeds 0.1.0 on fedora:45
+    validations:
+      required: true
