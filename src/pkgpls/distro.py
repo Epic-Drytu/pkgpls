@@ -57,6 +57,11 @@ _CODENAMES = {
     "resolute": "ubuntu:26.04",
 }
 _LIBC_PACKAGES = frozenset({"libc6", "glibc", "musl"})
+# What a package name can be, here and in tools/build_index.py. People paste these into root
+# shells, so a map that was tampered with must not get anything else through.
+PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9+._-]*(?:@[A-Za-z]+)?")
+PACKAGES = re.compile(rf"{PACKAGE.pattern}(?: {PACKAGE.pattern})*")
+"""Several, as PyPI has one wheel per CUDA release."""
 
 
 class UnknownDistro(ValueError):
@@ -66,8 +71,9 @@ class UnknownDistro(ValueError):
 class Table(Mapping[str, str]):
     """A map that is searched as text, because parsing it would take far longer."""
 
-    def __init__(self, lines: bytes) -> None:
+    def __init__(self, lines: bytes, valid: re.Pattern[str] = PACKAGE) -> None:
         self._lines = lines
+        self._valid = valid
 
     def __getitem__(self, name: str) -> str:
         key = f"\n{name}\t".encode("utf-8", "surrogateescape")
@@ -75,7 +81,10 @@ class Table(Mapping[str, str]):
         if start < 0 or "\n" in name or "\t" in name:
             raise KeyError(name)
         start += len(key)
-        return self._lines[start : self._lines.index(b"\n", start)].decode()
+        package = self._lines[start : self._lines.index(b"\n", start)].decode(errors="replace")
+        if not self._valid.fullmatch(package):
+            raise KeyError(name)
+        return package
 
     def starting_with(self, prefix: str) -> list[str]:
         """The names that begin like this, without parsing the others."""
@@ -89,7 +98,10 @@ class Table(Mapping[str, str]):
 
     @cached_property
     def _all(self) -> dict[str, str]:
-        return dict(line.split("\t") for line in self._lines.decode().split("\n") if line)
+        pairs = (line.split("\t", 1) for line in self._lines.decode(errors="replace").split("\n"))
+        return {
+            pair[0]: pair[1] for pair in pairs if len(pair) == 2 and self._valid.fullmatch(pair[1])
+        }
 
     def __iter__(self) -> Iterator[str]:
         return iter(self._all)
@@ -169,9 +181,9 @@ def find_distro(wanted: str) -> Distro:
     raise UnknownDistro(f"unknown distro {wanted!r}, choose from: {', '.join(supported())}")
 
 
-def read_table(path: Path) -> tuple[Table, dict[str, str]]:
+def read_table(path: Path, valid: re.Pattern[str] = PACKAGE) -> tuple[Table, dict[str, str]]:
     header, _, lines = gzip.decompress(path.read_bytes()).partition(b"\n")
-    return Table(b"\n" + lines), dict(item.split("=") for item in header.decode().split())
+    return Table(b"\n" + lines, valid), dict(item.split("=") for item in header.decode().split())
 
 
 def _sort_key(distro: str) -> tuple[str, list[int]]:

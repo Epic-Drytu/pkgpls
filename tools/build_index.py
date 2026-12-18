@@ -23,6 +23,7 @@ from xml.etree import ElementTree
 
 import tomllib
 
+from pkgpls.distro import PACKAGE
 from pkgpls.survey import DRIVER_LIBRARY
 
 TOOLS = Path(__file__).parent
@@ -74,7 +75,6 @@ _PC_FILE = re.compile(
     r"usr/(?:lib|lib64|share)/(?:x86_64-linux-gnu/)?pkgconfig/(" + _PC_NAME + r")\.pc"
 )
 _RPM_PC = re.compile(r"pkgconfig\((" + _PC_NAME + r")\)")
-_PACKAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9+._-]*(?:@[A-Za-z]+)?")
 # Driver libraries must match the kernel driver, so one fixed version can break the display.
 UNWANTED = re.compile(r"(?:lib)?nvidia-.+-\d{3}(?:-server)?")
 # openSUSE's 32-bit packages claim the same pkg-config modules as the normal ones, and its -mini
@@ -221,7 +221,7 @@ def build(
     index = {**fallbacks, **index, **overrides}
     for package in index.values():
         # Users paste these names into a root shell.
-        if not _PACKAGE.fullmatch(package):
+        if not PACKAGE.fullmatch(package):
             raise SystemExit(f"invalid package name: {package!r}")
     return index
 

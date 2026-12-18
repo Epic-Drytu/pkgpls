@@ -4,6 +4,12 @@
 
 - Renamed from sysneeds to pkgpls: the package, the command, the module and the repository.
   The old command name is gone; `pip install sysneeds` now installs pkgpls.
+- Package names are checked each time a map is read, not only when it is built, so a tampered map
+  cannot put a shell command into an install line.
+- The MCP server refuses requests over 4 MiB of text or 256 paths, and survives messages nested
+  too deeply to parse.
+- The build backend is pinned and builds are reproducible. Workflow checkouts no longer keep the
+  GitHub token. SECURITY.md lists the threats and the defence against each.
 
 ## 0.3.0
 

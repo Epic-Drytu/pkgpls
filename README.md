@@ -329,6 +329,11 @@ VS Code (`.vscode/mcp.json`):
 { "servers": { "pkgpls": { "type": "stdio", "command": "pkgpls", "args": ["mcp"] } } }
 ```
 
+It is also safer than letting the agent guess. A guessed name can be one that an attacker has
+registered, which is how slopsquatting works; every name pkgpls gives comes from an official distro
+index. See [SECURITY.md](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/SECURITY.md) for
+the other defences.
+
 It speaks the stateless protocol of 2026-07-28 and the earlier ones with an `initialize` step, and
 is tested with the official MCP SDK in both. Agents without MCP can use the command line. Put this
 in your `AGENTS.md` or `CLAUDE.md`:

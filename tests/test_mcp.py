@@ -159,3 +159,14 @@ def test_unsupported_version_lists_the_supported_ones():
     assert answer["error"]["code"] == -32022
     assert answer["error"]["data"]["requested"] == "2099-01-01"
     assert NEW in answer["error"]["data"]["supported"]
+
+
+def test_huge_inputs_are_refused_quickly():
+    assert call("find_package", {"text": "x" * (mcp.MAX_TEXT + 1)})["isError"] is True
+    assert call("scan_files", {"paths": ["/"] * (mcp.MAX_PATHS + 1)})["isError"] is True
+
+
+def test_a_huge_message_does_not_end_the_session():
+    answers = talk("[" * 100_000, request("ping"))
+    assert answers[0]["error"]["code"] in (-32700, -32600)
+    assert answers[1]["result"] == {}

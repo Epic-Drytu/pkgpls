@@ -25,6 +25,9 @@ _DAY_MS = 24 * 60 * 60 * 1000
 _PARSE_ERROR, _INVALID_REQUEST, _NO_METHOD, _INVALID_PARAMS = -32700, -32600, -32601, -32602
 _INTERNAL = -32603
 _UNSUPPORTED_VERSION = -32022
+# Limits on what a client can ask for, so that a runaway agent cannot tie the machine up.
+MAX_TEXT = 4 * 1024 * 1024  # a long build log
+MAX_PATHS = 256
 
 _DISTRO = {
     "type": "string",
@@ -114,11 +117,15 @@ def _argv(name: str, arguments: Mapping[str, Any]) -> list[str]:
         text = arguments.get("text")
         if not isinstance(text, str) or not text.strip() or text.strip() == "-":
             raise ValueError("text must be the error message or the log")
+        if len(text) > MAX_TEXT:
+            raise ValueError(f"text is longer than {MAX_TEXT} characters: give the end of the log")
         # After --, text that starts with a dash is not taken for an option.
         return ["find", "--format", "json", *option, "--", text]
     paths = arguments.get("paths")
     if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
         raise ValueError("paths must be a list of files or directories")
+    if len(paths) > MAX_PATHS:
+        raise ValueError(f"more than {MAX_PATHS} paths: give their parent directories")
     if name == "scan_files":
         return ["scan", "--format", "json", *option, "--", *paths]
     return ["where", "--format", "json", "--", *paths]
@@ -240,21 +247,25 @@ def serve(stdin: IO[str], stdout: IO[str]) -> None:
     for line in stdin:
         if not line.strip():
             continue
-        message: object = None
-        try:
-            message = json.loads(line)
-            result = _answer(message)
-            if result is None:
-                continue
-            response: dict[str, Any] = {"jsonrpc": "2.0", "id": _id(message), "result": result}
-        except ValueError:
-            response = _error(None, _PARSE_ERROR, "parse error")
-        except _ProtocolError as error:
-            response = _error(_id(message), error.code, str(error), error.data)
-        except Exception as error:  # one bad request must not end the session
-            response = _error(_id(message), _INTERNAL, f"internal error: {error}")
+        response = _respond(line)
+        if response is None:
+            continue
         stdout.write(json.dumps(response) + "\n")
         stdout.flush()
+
+
+def _respond(line: str) -> dict[str, Any] | None:
+    try:
+        message = json.loads(line)
+    except (ValueError, RecursionError):  # RecursionError: JSON nested too deeply
+        return _error(None, _PARSE_ERROR, "parse error")
+    try:
+        result = _answer(message)
+    except _ProtocolError as error:
+        return _error(_id(message), error.code, str(error), error.data)
+    except Exception as error:  # one bad request must not end the session
+        return _error(_id(message), _INTERNAL, f"internal error: {error}")
+    return None if result is None else {"jsonrpc": "2.0", "id": _id(message), "result": result}
 
 
 def _id(message: object) -> object:

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from .distro import HEADERS, Distro, Table, read_table
+from .distro import HEADERS, PACKAGES, Distro, Table, read_table
 from .scan import ScanResult, find_too_new, parse_version, scan
 
 # Any dotted name. Whether it is a library is decided by _is_library, because a pattern that
@@ -226,7 +226,7 @@ def _module_of(name: str) -> str | None:
 
 @lru_cache(maxsize=1)
 def _pypi() -> Table:
-    return read_table(PYPI)[0]
+    return read_table(PYPI, PACKAGES)[0]
 
 
 @lru_cache(maxsize=1)
