@@ -159,6 +159,17 @@ $ ./app.AppImage 2>&1 | sysneeds find - --distro ubuntu:24.04 --format packages
 libfuse2t64
 ```
 
+pyenv and asdf build Python from source, and a module whose library is missing is left out. Give
+`find` what pyenv or `configure` printed:
+
+```console
+$ ./configure | sysneeds find - --distro debian:13 --format packages
+libbz2-dev
+libffi-dev
+liblzma-dev
+...
+```
+
 Some libraries are gone from newer releases. Then no package will do, and sysneeds says so instead
 of sending you to a search:
 
@@ -343,11 +354,16 @@ It was compared with the systems themselves:
   names the package, it is installed, the import works. Then the packages it names for 8 common C
   headers are installed with the command it prints, and each header compiles. Then the libraries it
   finds in WeasyPrint's Python code are installed, and WeasyPrint imports. Debian 11, Ubuntu 20.04
-  and openSUSE 16.1 only have the maps. On Leap 15.6 only the first step passed: its update
-  repository timed out, and without it the development packages clash with the image's libraries.
+  and openSUSE 16.1 only have the maps. On Leap 15.6 only the first step passed: its official image
+  has libncurses6 6.1-150000.5.33.1, and its repositories offer ncurses-devel only up to 5.30.1, so
+  no development package that needs ncurses can be installed there.
 - **Playwright on Fedora 44 and 45**, where `playwright install-deps` does not work: its Node fails
   on `libatomic.so.1`, `find` names the package, then one `scan` of the downloaded browser names
   24 packages, and Chromium opens a page. [The script](tests/e2e/playwright.sh) runs in Docker.
+- **Python built from source on Debian 13, Fedora 44 and Alpine 3.25**, as pyenv and asdf build it:
+  CPython 3.14.11's `configure` lacks 16 modules, one `find` of its output names the packages for
+  14, and after a rebuild `ssl`, `sqlite3`, `lzma`, `ctypes`, `tkinter`, `readline` and the others
+  import. [The script](tests/e2e/python-source.sh) runs in Docker.
 - **The header table** comes from Debian and leads to pkg-config modules, whose names are the same
   everywhere. Checked against every header that Arch Linux ships, the answer is right 98.8% of the
   times it gives one. Names that several packages share, such as `config.h`, get no answer at all.
@@ -401,6 +417,8 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
 - **The maps come from x86-64 indexes.** On ARM64 the answer differs for 2 of 17,257 libraries on
   Debian 13, 11 of 16,992 on Ubuntu 24.04 and 2 of 15,280 on Fedora 45.
 - **Only GLIBC and GLIBCXX versions are compared**, not those of other libraries.
+- **`_dbm` and `_gdbm` of a Python built from source get no answer.** gdbm has no pkg-config
+  file, which is how headers lead to packages.
 - **NixOS and Gentoo are not covered.** They do not map a library to one installable package.
 
 ## Contributing

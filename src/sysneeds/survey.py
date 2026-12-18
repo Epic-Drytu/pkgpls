@@ -30,6 +30,31 @@ def _library_file(name: str) -> str:
     return f"lib{numbered[1]}.so.{numbered[2]}" if numbered else f"lib{name}.so"
 
 
+# A header of what each module of a Python built from source (pyenv, asdf) is built with.
+_PYTHON_MODULES = {
+    "bz2": "bzlib.h",
+    "ctypes": "ffi.h",
+    "curses": "ncurses.h",
+    "curses_panel": "ncurses.h",
+    "lzma": "lzma.h",
+    "readline": "readline/readline.h",
+    "sqlite3": "sqlite3.h",
+    "ssl": "openssl/ssl.h",
+    "hashlib": "openssl/ssl.h",
+    "tkinter": "tk.h",
+    "uuid": "uuid/uuid.h",
+    "zlib": "zlib.h",
+    "zstd": "zstd.h",
+}
+_PYTHON_MODULE = "|".join(_PYTHON_MODULES)
+# The system Python packages tkinter apart, so a missing _tkinter can mean either package.
+_IMPORTED = "|".join(name for name in _PYTHON_MODULES if name != "tkinter")
+
+
+def _python_module(name: str) -> str:
+    return _PYTHON_MODULES[name.removeprefix("_")]
+
+
 # How loaders, compilers, linkers and pkg-config say that something is missing.
 _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
     (re.compile(pattern), kind)
@@ -50,7 +75,6 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             r"\b(pg_config|curl-config|xml2-config|xslt-config)\b.{0,20}(?:not found|\.\.\. no)",
             "{}",
         ),
-        (rf"checking for ({_HEADER})\.\.\. no", "{}"),  # configure scripts, Ruby's mkmf
         (rf"Could NOT find ({_MODULE})", "cmake:{}"),  # CMake find modules
         (rf"package configuration file provided by {_QUOTE}?\"?({_MODULE})", "cmake:{}"),
         (rf"Configuration failed because ({_MODULE}) was not found", "{}.pc"),  # R packages
@@ -64,11 +88,22 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             r"|: (?:command )?not found)|Did not find (pkg-config) by name",
             "pkg-config",
         ),
+        # Python built from source, as pyenv, CPython's configure and the import say it
+        (rf"The Python ({_PYTHON_MODULE}) extension was not compiled", _python_module),
+        (
+            rf"checking for stdlib extension module (_?(?:{_PYTHON_MODULE}))"
+            r"\.\.\. (?:missing|disabled)",
+            _python_module,
+        ),
+        (rf"No module named {_QUOTE}(_(?:{_IMPORTED})|readline|zlib){_QUOTE}", _python_module),
         # ctypes and cffi, which take Windows-style names such as gobject-2.0-0 too
         (rf"cannot load library {_QUOTE}({_DOTTED}){_QUOTE}", _library_file),
         (rf"no library called {_QUOTE}({_DOTTED}){_QUOTE} was found", _library_file),
     )
 ]
+# A configure script probes for many headers that it can do without, so a whole log names them
+# only when it names nothing else. Ruby's mkmf writes the same.
+_PROBE = re.compile(rf"checking for ({_HEADER})\.\.\. no")
 # Anything else that looks like a name. After a slash it is the file that failed to load, not
 # the library it lacks.
 _NAMES = re.compile(
@@ -117,6 +152,8 @@ def names_in(text: str) -> list[str]:
         and (not error.pattern.startswith(_LIBRARY_ERRORS) or _is_library(name))
     ]
     found += [match[0] for match in _VERSION.finditer(text)]
+    if not found:
+        found = [match[1] for match in _PROBE.finditer(text)]
     if not found:
         # A whole build log also names many files that are fine, so plain names are the last resort.
         matches = _NAMES.finditer(text)

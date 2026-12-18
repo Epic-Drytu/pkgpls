@@ -13,6 +13,11 @@
 - CUDA libraries such as `libcudnn.so.9` lead to NVIDIA's wheels on PyPI, one per CUDA release, read
   from the wheels themselves. Libraries of the NVIDIA driver, such as `libcuda.so.1`, are never
   matched to a distro package: sysneeds explains where they come from.
+- `find` reads what a Python built from source lacks: pyenv's warnings, CPython's `configure`
+  lines and `No module named '_lzma'`. `No module named '_tkinter'` alone gets no answer, because
+  the system Python packages tkinter apart.
+- In a whole configure log, probes such as `checking for bluetooth.h... no` are used only when
+  nothing else names what is missing, since configure scripts probe for many optional headers.
 - When a release lacks a library that others ship, such as `libssl.so.1.1` on Ubuntu 24.04,
   `find` and `scan` say which version the release has, that the program was built for an older or
   newer release, and which releases ship it, instead of "not found".

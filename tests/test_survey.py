@@ -270,3 +270,47 @@ def test_instead_names_the_version_a_release_has(library, expected):
     release = Distro("debian:13", {"libicu.so.76": "libicu76", "libicu.so.7a": "junk"})
     found = survey.instead(library, release)
     assert (found and (found.library, found.package, found.built_for)) == expected
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("WARNING: The Python lzma extension was not compiled. Missing the lzma lib?", ["lzma.h"]),
+        (
+            "ERROR: The Python ssl extension was not compiled. Missing the OpenSSL lib?",
+            ["openssl/ssl.h"],
+        ),
+        (
+            "WARNING: The Python tkinter extension was not compiled and GUI subsystem has been"
+            " detected. Missing the Tk toolkit?",
+            ["tk.h"],
+        ),
+        ("ModuleNotFoundError: No module named '_lzma'", ["lzma.h"]),
+        ("ModuleNotFoundError: No module named '_sqlite3'", ["sqlite3.h"]),
+        ("ModuleNotFoundError: No module named '_ctypes'", ["ffi.h"]),
+        ("checking for stdlib extension module _bz2... missing", ["bzlib.h"]),
+        ("ModuleNotFoundError: No module named 'readline'", ["readline/readline.h"]),
+        ("ModuleNotFoundError: No module named 'zlib'", ["zlib.h"]),
+        ("checking for stdlib extension module _ctypes... yes", []),
+        ("checking for stdlib extension module readline... missing", ["readline/readline.h"]),
+        ("checking for stdlib extension module _curses_panel... missing", ["ncurses.h"]),
+        ("checking for stdlib extension module _zstd... missing", ["zstd.h"]),
+        # CPython says "disabled" when it finds no SQLite at all
+        ("checking for stdlib extension module _sqlite3... disabled", ["sqlite3.h"]),
+        # The system Python packages tkinter apart, so this one has two answers.
+        ("ModuleNotFoundError: No module named '_tkinter'", []),
+        ("ModuleNotFoundError: No module named 'numpy'", []),
+    ],
+)
+def test_names_in_reads_python_built_from_source(text, names):
+    assert names_in(text) == names
+
+
+def test_configure_probes_are_a_last_resort():
+    log = (
+        "checking for bluetooth.h... no\n"
+        "checking for zlib.h... yes\n"
+        "checking for stdlib extension module _lzma... missing\n"
+    )
+    assert names_in(log) == ["lzma.h"]
+    assert names_in("checking for bluetooth.h... no\n") == ["bluetooth.h"]

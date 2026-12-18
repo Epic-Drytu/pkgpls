@@ -34,9 +34,9 @@ case $ID in
     opensuse-leap | opensuse-tumbleweed)
         python=python3.13
         [ "$VERSION_ID" != 15.6 ] || python=python3.11
-        # Codec and non-free repositories are not needed, and their mirrors time out.
-        zypper -q mr -d repo-openh264 repo-non-oss repo-update-non-oss repo-sle-update \
-            >/dev/null 2>&1 || true
+        # Codec and non-free repositories are not needed, and their mirrors time out. On Leap
+        # 15.6 the image's libraries come from repo-sle-update, so it stays.
+        zypper -q mr -d repo-openh264 repo-non-oss repo-update-non-oss >/dev/null 2>&1 || true
         for _ in 1 2 3; do zypper -q --gpg-auto-import-keys ref >/dev/null && break; sleep 20; done
         zypper -q install -y --no-recommends "$(echo "$python" | tr -d .)" >/dev/null
         install="zypper -q install -y --no-recommends"
