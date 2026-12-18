@@ -3,7 +3,7 @@ import os
 import pytest
 from elfbuilder import AARCH64, write_elf
 
-from sysneeds.scan import find_missing, find_too_new, scan
+from pkgpls.scan import find_missing, find_too_new, scan
 
 
 def test_reports_external_libraries_and_who_needs_them(tmp_path):

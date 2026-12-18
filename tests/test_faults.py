@@ -11,11 +11,11 @@ from pathlib import Path
 import pytest
 from elfbuilder import make_elf, write_elf
 
-from sysneeds import scan as scan_module
-from sysneeds.cli import main
-from sysneeds.distro import host_distro_id, library_directories
-from sysneeds.elf import ElfError, parse_elf, read_elf
-from sysneeds.scan import find_missing, scan
+from pkgpls import scan as scan_module
+from pkgpls.cli import main
+from pkgpls.distro import host_distro_id, library_directories
+from pkgpls.elf import ElfError, parse_elf, read_elf
+from pkgpls.scan import find_missing, scan
 
 SOURCE = Path(__file__).parents[1] / "src"
 needs_permissions = pytest.mark.skipif(os.geteuid() == 0, reason="root ignores permissions")
@@ -23,7 +23,7 @@ needs_permissions = pytest.mark.skipif(os.geteuid() == 0, reason="root ignores p
 
 def run(*args: str, **options: object) -> subprocess.CompletedProcess[bytes]:
     environ = {**os.environ, "PYTHONPATH": str(SOURCE), **options.pop("env", {})}  # type: ignore[dict-item]
-    command = [sys.executable, "-m", "sysneeds", *args]
+    command = [sys.executable, "-m", "pkgpls", *args]
     return subprocess.run(command, env=environ, timeout=60, check=False, **options)  # type: ignore[call-overload]
 
 
@@ -138,7 +138,7 @@ def test_interrupting_ends_quietly(monkeypatch):
     def interrupt(args):
         raise KeyboardInterrupt
 
-    monkeypatch.setattr("sysneeds.cli._run", interrupt)
+    monkeypatch.setattr("pkgpls.cli._run", interrupt)
     assert main(["scan", "."]) == 130
 
 
@@ -152,7 +152,7 @@ def test_ci_log_commands_in_names_are_neutralised(tmp_path, capsys):
 
 def test_the_command_for_this_machine_lets_the_user_confirm(tmp_path, capsys, monkeypatch):
     # apt -y removes conflicting packages without asking.
-    monkeypatch.setattr("sysneeds.cli.host_distro_id", lambda: "debian:13")
+    monkeypatch.setattr("pkgpls.cli.host_distro_id", lambda: "debian:13")
     path = str(write_elf(tmp_path / "a.so", ["libodbc.so.2"]))
     main(["scan", path])
     assert "\napt-get install --no-install-recommends libodbc2" in capsys.readouterr().out

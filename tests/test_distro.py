@@ -2,8 +2,8 @@ import pytest
 from elfbuilder import I386, write_elf
 from mapbuilder import write_map
 
-from sysneeds import distro
-from sysneeds.distro import (
+from pkgpls import distro
+from pkgpls.distro import (
     Distro,
     UnknownDistro,
     find_distro,

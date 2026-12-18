@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e . pytest pytest-cov hypothesis
-      - run: pytest --cov=sysneeds --cov-branch --cov-fail-under=95
+      - run: pytest --cov=pkgpls --cov-branch --cov-fail-under=95
   lint:
     runs-on: ubuntu-latest
     steps:
@@ -58,7 +58,7 @@ jobs:
           - ghcr.io/void-linux/void-glibc-full:latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: import fails, sysneeds names the package, import works
+      - name: import fails, pkgpls names the package, import works
         env:
           IMAGE: ${{ matrix.image }}
         run: docker run --rm -v "$PWD:/src:ro" "$IMAGE" sh /src/tests/e2e/run.sh

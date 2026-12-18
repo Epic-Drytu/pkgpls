@@ -1,5 +1,5 @@
 name: Wrong or missing package
-description: sysneeds named the wrong package, or said a library is not packaged
+description: pkgpls named the wrong package, or said a library is not packaged
 labels: [package-map]
 body:
   - type: input

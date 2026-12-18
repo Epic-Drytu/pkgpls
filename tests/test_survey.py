@@ -6,9 +6,9 @@ import pytest
 from elfbuilder import write_elf
 from mapbuilder import write_map
 
-from sysneeds import cli, survey
-from sysneeds.distro import Distro
-from sysneeds.survey import names_in, provider
+from pkgpls import cli, survey
+from pkgpls.distro import Distro
+from pkgpls.survey import names_in, provider
 
 OLD = Distro("debian:12", {"libGL.so.1": "libgl1"}, {"GLIBC": "2.36", "GLIBCXX": "3.4.30"})
 NEW = Distro("debian:13", {"libGL.so.1": "libgl1"}, {"GLIBC": "2.41", "GLIBCXX": "3.4.33"})

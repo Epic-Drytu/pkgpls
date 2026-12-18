@@ -3,8 +3,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "sysneeds"
-version = "0.3.0"
+name = "pkgpls"
+version = "0.4.0"
 description = "Paste a missing library, header or pkg-config error, get the package to install on 22 Linux releases. Know where a binary runs before you ship it."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -25,12 +25,12 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/lucas-gonzales-dev/sysneeds"
-Issues = "https://github.com/lucas-gonzales-dev/sysneeds/issues"
-Changelog = "https://github.com/lucas-gonzales-dev/sysneeds/blob/main/CHANGELOG.md"
+Homepage = "https://github.com/lucas-gonzales-dev/pkgpls"
+Issues = "https://github.com/lucas-gonzales-dev/pkgpls/issues"
+Changelog = "https://github.com/lucas-gonzales-dev/pkgpls/blob/main/CHANGELOG.md"
 
 [project.scripts]
-sysneeds = "sysneeds.cli:main"
+pkgpls = "pkgpls.cli:main"
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "tests", "tools", "README.md", "LICENSE", "CHANGELOG.md"]

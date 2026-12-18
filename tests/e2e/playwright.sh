@@ -19,11 +19,11 @@ P
 # Playwright's own Node needs libatomic: the error names the library.
 if ! playwright install chromium > /tmp/err 2>&1; then
     # shellcheck disable=SC2046 # one package per word
-    dnf install -qy $(sysneeds find - --format packages < /tmp/err) >/dev/null
+    dnf install -qy $(pkgpls find - --format packages < /tmp/err) >/dev/null
     playwright install chromium >/dev/null
 fi
 # The loader names one missing library per run. A scan of the browser names them all at once.
 if python /tmp/open.py >/dev/null 2>&1; then echo "UNEXPECTED: it worked before"; exit 1; fi
 # shellcheck disable=SC2046 # one package per word
-dnf install -qy $(sysneeds scan /root/.cache/ms-playwright --format packages) >/dev/null
+dnf install -qy $(pkgpls scan /root/.cache/ms-playwright --format packages) >/dev/null
 python /tmp/open.py

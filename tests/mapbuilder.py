@@ -1,4 +1,4 @@
-"""Write package maps in the format of src/sysneeds/data."""
+"""Write package maps in the format of src/pkgpls/data."""
 
 import gzip
 from pathlib import Path

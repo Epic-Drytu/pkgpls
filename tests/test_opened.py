@@ -1,6 +1,6 @@
 import pytest
 
-from sysneeds.opened import names_opened
+from pkgpls.opened import names_opened
 
 
 @pytest.mark.parametrize(

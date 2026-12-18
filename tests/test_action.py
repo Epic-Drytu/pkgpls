@@ -53,7 +53,7 @@ def test_reports_to_the_log_and_the_summary(project):
 
 
 def test_modules_of_the_project_are_not_imported(project):
-    for name in ("json", "argparse", "sysneeds", "sitecustomize"):
+    for name in ("json", "argparse", "pkgpls", "sitecustomize"):
         (project / f"{name}.py").write_text("raise SystemExit('project code ran')")
     code, log, _ = run_action(project)
     assert code == 0 and "project code ran" not in log

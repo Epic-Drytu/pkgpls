@@ -4,7 +4,7 @@ import json
 import pytest
 from elfbuilder import write_elf
 
-from sysneeds import mcp
+from pkgpls import mcp
 
 NEW = "2026-07-28"
 META = {
@@ -49,7 +49,7 @@ def test_initialize_agrees_on_a_version(asked, agreed):
     (answer,) = talk(request("initialize", params))
     result = answer["result"]
     assert result["protocolVersion"] == agreed
-    assert result["serverInfo"]["name"] == "sysneeds"
+    assert result["serverInfo"]["name"] == "pkgpls"
     assert "tools" in result["capabilities"]
     assert "debian:13" in result["instructions"]
 
@@ -139,7 +139,7 @@ def test_stateless_discover():
     assert NEW in result["supportedVersions"]
     assert result["resultType"] == "complete"
     assert result["ttlMs"] >= 0 and result["cacheScope"] == "public"
-    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "sysneeds"
+    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "pkgpls"
 
 
 def test_stateless_tool_call_marks_the_result():

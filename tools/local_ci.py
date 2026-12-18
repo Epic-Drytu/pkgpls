@@ -42,7 +42,7 @@ CHECKS = (
     ("ruff", "format", "--check", "."),
     ("mypy",),
     ("shellcheck", "tests/e2e/run.sh"),
-    ("pytest", "-q", "--cov=sysneeds", "--cov-branch", "--cov-fail-under=95"),
+    ("pytest", "-q", "--cov=pkgpls", "--cov-branch", "--cov-fail-under=95"),
 )
 
 

@@ -1,4 +1,4 @@
-"""Build the library -> package maps shipped in src/sysneeds/data from official distro indexes."""
+"""Build the library -> package maps shipped in src/pkgpls/data from official distro indexes."""
 
 from __future__ import annotations
 
@@ -23,10 +23,10 @@ from xml.etree import ElementTree
 
 import tomllib
 
-from sysneeds.survey import DRIVER_LIBRARY
+from pkgpls.survey import DRIVER_LIBRARY
 
 TOOLS = Path(__file__).parent
-DATA = TOOLS.parent / "src" / "sysneeds" / "data"
+DATA = TOOLS.parent / "src" / "pkgpls" / "data"
 MINIMUM_LIBRARIES = 1000
 # NVIDIA publishes the CUDA libraries on PyPI. CUDA 13 dropped the suffix from the names.
 PYPI = "https://pypi.org/pypi/{}/json"

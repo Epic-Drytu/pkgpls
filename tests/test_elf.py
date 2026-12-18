@@ -6,7 +6,7 @@ from elfbuilder import AARCH64, I386, S390X, X86_64, make_elf, write_elf
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from sysneeds.elf import ElfError, parse_elf, read_elf
+from pkgpls.elf import ElfError, parse_elf, read_elf
 
 
 @pytest.mark.parametrize(

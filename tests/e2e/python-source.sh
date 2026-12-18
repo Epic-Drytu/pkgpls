@@ -38,8 +38,8 @@ curl -sfL "https://www.python.org/ftp/python/$version/Python-$version.tar.xz" | 
 cd "/tmp/Python-$version"
 ./configure >/tmp/configure.log
 echo "missing before: $(missing)"
-packages=$(sysneeds find - --format packages </tmp/configure.log || true)
-echo "sysneeds: $packages"
+packages=$(pkgpls find - --format packages </tmp/configure.log || true)
+echo "pkgpls: $packages"
 # shellcheck disable=SC2086 # one package per word
 $install $packages >/dev/null
 ./configure >/tmp/configure.log

@@ -1,17 +1,19 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lucas-gonzales-dev/sysneeds/main/assets/logo-dark.svg">
-    <img alt="sysneeds" src="https://raw.githubusercontent.com/lucas-gonzales-dev/sysneeds/main/assets/logo-light.svg" width="455">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/lucas-gonzales-dev/pkgpls/main/assets/logo-dark.svg">
+    <img alt="pkgpls" src="https://raw.githubusercontent.com/lucas-gonzales-dev/pkgpls/main/assets/logo-light.svg" width="334">
   </picture>
 </h1>
 
+*pkgpls: therapy for your shared trauma.*
+
 **Paste the error, get the package. On 22 Linux releases at once, offline.**
 
-A missing shared library, C header, pkg-config module or GLIBC version: `sysneeds` names the
+A missing shared library, C header, pkg-config module or GLIBC version: `pkgpls` names the
 package that each distro ships it in, and the command to install it.
 
 ```console
-$ sysneeds find "ImportError: libGL.so.1: cannot open shared object file: No such file or directory"
+$ pkgpls find "ImportError: libGL.so.1: cannot open shared object file: No such file or directory"
 libGL.so.1
 
   alpine       3.24 3.25                mesa-gl
@@ -35,16 +37,16 @@ Better still, ask before it breaks:
 
 | Question | Command |
 |---|---|
-| What is this error asking me to install? | `sysneeds find "<error>"` |
-| What does this failed build need? | `pip install . 2>&1 \| sysneeds find -` |
-| Where will this program run? | `sysneeds where ./app` |
-| What goes in my Dockerfile? | `sysneeds scan .venv --distro debian:13` |
-| Is this machine or image complete? | `sysneeds check .venv` |
+| What is this error asking me to install? | `pkgpls find "<error>"` |
+| What does this failed build need? | `pip install . 2>&1 \| pkgpls find -` |
+| Where will this program run? | `pkgpls where ./app` |
+| What goes in my Dockerfile? | `pkgpls scan .venv --distro debian:13` |
+| Is this machine or image complete? | `pkgpls check .venv` |
 
 ## Install
 
 ```bash
-pipx install git+https://github.com/lucas-gonzales-dev/sysneeds
+pipx install git+https://github.com/lucas-gonzales-dev/pkgpls
 ```
 
 Python 3.10 or newer, no dependencies, about 3 MB. It works offline, because the package maps ship
@@ -61,7 +63,7 @@ The error names a file, not a package, and every distro names the package differ
 the web, guess, rebuild, and meet the next missing one. Coding agents do the same loop, only faster.
 
 Nobody needs to guess. Every binary lists what it needs, and every distro publishes which package has
-it. `sysneeds` joins the two.
+it. `pkgpls` joins the two.
 
 ## Use
 
@@ -71,7 +73,7 @@ It reads the errors of the loader, `ldd`, GCC, Clang, `ld`, pkg-config, CMake, a
 Cargo. Give it a whole log: when the log has an error, only what the error names counts.
 
 ```console
-$ pip install psycopg2 2>&1 | sysneeds find -
+$ pip install psycopg2 2>&1 | pkgpls find -
 pg_config
 
   alpine       3.24 3.25                libpq-dev
@@ -94,7 +96,7 @@ apt-get install --no-install-recommends libpq-dev
 With `libpq-dev` installed, psycopg2 builds. CMake works the same way:
 
 ```console
-$ cmake -B build 2>&1 | sysneeds find - --distro fedora:45
+$ cmake -B build 2>&1 | pkgpls find - --distro fedora:45
 cmake:ZLIB
 
   fedora  45  zlib-ng-compat-devel
@@ -109,7 +111,7 @@ Names work too: `libGL.so.1`, `openssl/ssl.h`, `cairo.pc`, `-lz`, `pg_config`, `
 Packages from a repository that is off by default say so, and the command turns it on:
 
 ```console
-$ sysneeds find sodium.h --distro rockylinux:9
+$ pkgpls find sodium.h --distro rockylinux:9
 sodium.h
 
   rhel  9  libsodium-devel (EPEL)
@@ -123,10 +125,10 @@ In a script, `--format packages` prints only the names, and `--format json` adds
 each distro.
 
 GPU libraries are not all a distro's business. The CUDA libraries come as wheels on PyPI, one per
-CUDA release. sysneeds lists the libraries inside NVIDIA's wheels:
+CUDA release. pkgpls lists the libraries inside NVIDIA's wheels:
 
 ```console
-$ sysneeds find "ImportError: libcudnn.so.9: cannot open shared object file"
+$ pkgpls find "ImportError: libcudnn.so.9: cannot open shared object file"
 libcudnn.so.9
 
   arch           cudnn
@@ -138,14 +140,14 @@ python -c 'import torch; print(torch.version.cuda)'
 ```
 
 `libcuda.so.1` and the other libraries of the NVIDIA driver are never matched to a package: they
-must match the kernel module, and a wrong one can take the display down. sysneeds says where they
+must match the kernel module, and a wrong one can take the display down. pkgpls says where they
 come from instead, and in a container that is `--gpus all` with the NVIDIA Container Toolkit.
 
 The loader stops at the first missing library, so a browser or a game engine fails twenty times in
 a row. `scan` reads every file at once:
 
 ```console
-$ sysneeds scan ~/.cache/ms-playwright --format packages
+$ pkgpls scan ~/.cache/ms-playwright --format packages
 alsa-lib
 at-spi2-atk
 ...
@@ -155,7 +157,7 @@ Renamed packages are a trap too. On Ubuntu 24.04 an AppImage asks for `libfuse.s
 `libfuse2` that most guides name no longer exists:
 
 ```console
-$ ./app.AppImage 2>&1 | sysneeds find - --distro ubuntu:24.04 --format packages
+$ ./app.AppImage 2>&1 | pkgpls find - --distro ubuntu:24.04 --format packages
 libfuse2t64
 ```
 
@@ -163,18 +165,18 @@ pyenv and asdf build Python from source, and a module whose library is missing i
 `find` what pyenv or `configure` printed:
 
 ```console
-$ ./configure | sysneeds find - --distro debian:13 --format packages
+$ ./configure | pkgpls find - --distro debian:13 --format packages
 libbz2-dev
 libffi-dev
 liblzma-dev
 ...
 ```
 
-Some libraries are gone from newer releases. Then no package will do, and sysneeds says so instead
+Some libraries are gone from newer releases. Then no package will do, and pkgpls says so instead
 of sending you to a search:
 
 ```console
-$ sysneeds find libssl.so.1.1 --distro ubuntu:24.04
+$ pkgpls find libssl.so.1.1 --distro ubuntu:24.04
 libssl.so.1.1
 
   Not in ubuntu:24.04, which has libssl.so.3 (libssl3t64): this was built for an older release.
@@ -194,7 +196,7 @@ libssl.so.1.1
 before you ship:
 
 ```console
-$ sysneeds where /usr/bin/ssh   # from Ubuntu 24.04
+$ pkgpls where /usr/bin/ssh   # from Ubuntu 24.04
 no     alpine:3.24       built for glibc
 no     alpine:3.25       built for glibc
 no     amazonlinux:2023  needs GLIBC_2.38, has 2.35
@@ -225,7 +227,7 @@ the distro does not package.
 ### `scan`: what does that distro need?
 
 ```console
-$ sysneeds scan .venv --distro fedora:45
+$ pkgpls scan .venv --distro fedora:45
 Needed on fedora:45 (1 native file scanned):
 
   libgcc     libgcc_s.so.1   .venv/lib/python3.12/site-packages/pyodbc.cpython-312-x86_64-linux-gnu.so
@@ -238,14 +240,14 @@ dnf install -y libgcc libstdc++ unixODBC
 In a script, take only the names:
 
 ```bash
-apt-get install -y --no-remove $(sysneeds scan .venv --distro debian:13 --format packages)
+apt-get install -y --no-remove $(pkgpls scan .venv --distro debian:13 --format packages)
 ```
 
 Python code that loads a library by name, with `ctypes` or `cffi`, does not declare it anywhere.
 `scan` reads those names too and lists them apart, because the code may only try them:
 
 ```console
-$ sysneeds scan .venv --distro debian:13
+$ pkgpls scan .venv --distro debian:13
 Needed on debian:13 (36 native files scanned):
 
   libgcc-s1   libgcc_s.so.1   .venv/lib/python3.12/site-packages/pillow.libs/libavif-c6062d5f.so.16.4.2 (+1 more)
@@ -279,8 +281,8 @@ It looks at the system it runs on and exits 1 when something is missing:
 FROM python:3.13-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git libodbc2
 RUN pip install pyodbc
-RUN pip install git+https://github.com/lucas-gonzales-dev/sysneeds \
- && sysneeds check /usr/local/lib/python3.13/site-packages
+RUN pip install git+https://github.com/lucas-gonzales-dev/pkgpls \
+ && pkgpls check /usr/local/lib/python3.13/site-packages
 ```
 
 ### GitHub Actions
@@ -288,7 +290,7 @@ RUN pip install git+https://github.com/lucas-gonzales-dev/sysneeds \
 The report also goes to the job summary:
 
 ```yaml
-- uses: lucas-gonzales-dev/sysneeds@main # pin a commit or a release
+- uses: lucas-gonzales-dev/pkgpls@main # pin a commit or a release
   with:
     paths: .venv
     distro: debian:13
@@ -296,7 +298,7 @@ The report also goes to the job summary:
 
 ### Coding agents
 
-`sysneeds mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An agent
+`pkgpls mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An agent
 then has three tools, `find_package`, `scan_files` and `where_runs`, and calls them instead of
 writing package names from memory, which are right for one distro and wrong on the next. The tools
 only read: installing stays with the agent and you.
@@ -304,27 +306,27 @@ only read: installing stays with the agent and you.
 Claude Code:
 
 ```bash
-claude mcp add sysneeds -- sysneeds mcp
+claude mcp add pkgpls -- pkgpls mcp
 ```
 
 Codex, in `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.sysneeds]
-command = "sysneeds"
+[mcp_servers.pkgpls]
+command = "pkgpls"
 args = ["mcp"]
 ```
 
 Cursor (`.cursor/mcp.json`), Gemini CLI (`~/.gemini/settings.json`) and Claude Desktop:
 
 ```json
-{ "mcpServers": { "sysneeds": { "command": "sysneeds", "args": ["mcp"] } } }
+{ "mcpServers": { "pkgpls": { "command": "pkgpls", "args": ["mcp"] } } }
 ```
 
 VS Code (`.vscode/mcp.json`):
 
 ```json
-{ "servers": { "sysneeds": { "type": "stdio", "command": "sysneeds", "args": ["mcp"] } } }
+{ "servers": { "pkgpls": { "type": "stdio", "command": "pkgpls", "args": ["mcp"] } } }
 ```
 
 It speaks the stateless protocol of 2026-07-28 and the earlier ones with an `initialize` step, and
@@ -333,12 +335,12 @@ in your `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
 When a shared library, a C header, a pkg-config module or a GLIBC version is missing, do not guess
-the package. Pipe the error or the build log to `sysneeds find - --format json`. Before you write
+the package. Pipe the error or the build log to `pkgpls find - --format json`. Before you write
 the system packages of a Dockerfile, run
-`sysneeds scan <virtualenv or binary> --distro <base image> --format json`.
+`pkgpls scan <virtualenv or binary> --distro <base image> --format json`.
 ```
 
-<!-- mcp-name: io.github.lucas-gonzales-dev/sysneeds -->
+<!-- mcp-name: io.github.lucas-gonzales-dev/pkgpls -->
 
 ### Reference
 
@@ -374,17 +376,17 @@ Linux Mint, Pop!\_OS, Manjaro and other derivatives are recognised by the base t
 RHEL family, packages that are only in CRB or EPEL are marked as such. The kernel version does not
 matter, because these libraries do not depend on it.
 
-Yours is missing? [It is often a few lines](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/CONTRIBUTING.md#a-distro-is-missing).
+Yours is missing? [It is often a few lines](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/CONTRIBUTING.md#a-distro-is-missing).
 
 ## Can I trust the answer?
 
 It was compared with the systems themselves:
 
-- **The loader.** For 1116 programs on 8 distros, `sysneeds` and the real dynamic loader gave the same
+- **The loader.** For 1116 programs on 8 distros, `pkgpls` and the real dynamic loader gave the same
   verdict on GLIBC and GLIBCXX versions 8928 times out of 8928.
 - **The package manager.** On an Ubuntu 24.04 desktop, 1863 of 1864 library files map to the package
   that `dpkg -S` names, and 1 to an equivalent one.
-- **The whole cycle, three times.** In clean images of 19 releases: an import fails, `sysneeds`
+- **The whole cycle, three times.** In clean images of 19 releases: an import fails, `pkgpls`
   names the package, it is installed, the import works. Then the packages it names for 8 common C
   headers are installed with the command it prints, and each header compiles. Then the libraries it
   finds in WeasyPrint's Python code are installed, and WeasyPrint imports. Debian 11, Ubuntu 20.04
@@ -393,11 +395,11 @@ It was compared with the systems themselves:
   no development package that needs ncurses can be installed there.
 - **Playwright on Fedora 44 and 45**, where `playwright install-deps` does not work: its Node fails
   on `libatomic.so.1`, `find` names the package, then one `scan` of the downloaded browser names
-  24 packages, and Chromium opens a page. [The script](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/tests/e2e/playwright.sh) runs in Docker.
+  24 packages, and Chromium opens a page. [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/playwright.sh) runs in Docker.
 - **Python built from source on Debian 13, Fedora 44 and Alpine 3.25**, as pyenv and asdf build it:
   CPython 3.14.11's `configure` lacks 16 modules, one `find` of its output names the packages for
   14, and after a rebuild `ssl`, `sqlite3`, `lzma`, `ctypes`, `tkinter`, `readline` and the others
-  import. [The script](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/tests/e2e/python-source.sh) runs in Docker.
+  import. [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/python-source.sh) runs in Docker.
 - **The header table** comes from Debian and leads to pkg-config modules, whose names are the same
   everywhere. Checked against every header that Arch Linux ships, the answer is right 98.8% of the
   times it gives one. Names that several packages share, such as `config.h`, get no answer at all.
@@ -413,27 +415,27 @@ connection and never runs your binaries.
 The commands it prints are careful too. For the machine you are on they leave out `-y`, so that you
 see the plan first. For a distro you name, apt gets `--no-remove`, so that it stops instead of
 removing a package that conflicts. This is not theoretical: on Ubuntu, installing the obvious package
-for `libappindicator3.so.1` with `-y` removes the desktop. `sysneeds` names the other one. It also
+for `libappindicator3.so.1` with `-y` removes the desktop. `pkgpls` names the other one. It also
 never names a fixed version of the NVIDIA driver.
 
 ### Against the tools of each distro
 
 In clean images, asking which package has a file:
 
-| | `apt-file` (Debian 13) | `dnf provides` (Fedora 45) | `sysneeds` |
+| | `apt-file` (Debian 13) | `dnf provides` (Fedora 45) | `pkgpls` |
 |---|---|---|---|
 | Before the first answer | 51 MB download, 12 s | 39 s, 256 MB of cache | nothing |
 | Each answer | 1.3 s | 7 s for a header | 0.15 s |
 | Distros per answer | 1 | 1 | 22 |
 | `openssl/ssl.h` | 3 candidates, sorted by name | `mingw32-openssl` first | `libssl-dev`, `openssl-devel`, ... |
 
-They have a list of every file, which `sysneeds` does not. Use them for anything else.
+They have a list of every file, which `pkgpls` does not. Use them for anything else.
 
 ### Speed
 
 Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
 
-| | Native files | `sysneeds check` | `ldd` |
+| | Native files | `pkgpls check` | `ldd` |
 |---|---|---|---|
 | pyodbc | 1 | 0.09 s | 0.01 s |
 | pillow | 26 | 0.12 s | 0.13 s |
@@ -457,11 +459,11 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
 
 ## Contributing
 
-The most useful report is a wrong answer: [tell us what you ran and what you got](https://github.com/lucas-gonzales-dev/sysneeds/issues/new/choose).
-A wrong package name is a one-line fix, and [CONTRIBUTING.md](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/CONTRIBUTING.md) shows
+The most useful report is a wrong answer: [tell us what you ran and what you got](https://github.com/lucas-gonzales-dev/pkgpls/issues/new/choose).
+A wrong package name is a one-line fix, and [CONTRIBUTING.md](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/CONTRIBUTING.md) shows
 how to run the whole test suite on every distro from a laptop, without Docker.
 
 Related: [auditwheel](https://github.com/pypa/auditwheel) bundles libraries into wheels you publish.
 `apt-file`, `dnf provides` and `pkgfile` answer for the distro you are on.
 
-[MIT](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/LICENSE)
+[MIT](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/LICENSE)

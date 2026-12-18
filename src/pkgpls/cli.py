@@ -11,6 +11,7 @@ import textwrap
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from .banner import show
 from .distro import (
     Distro,
     UnknownDistro,
@@ -36,7 +37,12 @@ Needs = Mapping[str, list[Path]]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    if not (sys.argv[1:] if argv is None else argv):
+        show(sys.stdout)
+        parser.print_help()
+        return 0
+    args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if isinstance(stream, io.TextIOWrapper):  # not every locale can show every path
             stream.reconfigure(errors="backslashreplace")
@@ -48,9 +54,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 130  # what shells report for SIGINT
     except BrokenPipeError:
         _discard_output()
-        return 141  # and for SIGPIPE, as in `sysneeds ... | head`
+        return 141  # and for SIGPIPE, as in `pkgpls ... | head`
     except (UnknownDistro, OSError) as error:
-        print(f"sysneeds: {error}", file=sys.stderr)
+        print(f"pkgpls: {error}", file=sys.stderr)
         _discard_output()
         return 2
 
@@ -79,7 +85,7 @@ def _find(args: argparse.Namespace) -> int:
     names = names_in(text)
     if not names:
         print(
-            "sysneeds: nothing there names a library, a header or a pkg-config module",
+            "pkgpls: nothing there names a library, a header or a pkg-config module",
             file=sys.stderr,
         )
         return 2
@@ -112,7 +118,7 @@ def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
         print(package)
     repositories = sorted({package.partition("@")[2] for package in packages} - {""})
     if repositories:
-        print(f"sysneeds: these need {' and '.join(repositories)} enabled", file=sys.stderr)
+        print(f"pkgpls: these need {' and '.join(repositories)} enabled", file=sys.stderr)
     unknown = [name for name, package in found.items() if not package]
     _print_unknown(distro, unknown)
     return 1 if unknown else 0
@@ -122,10 +128,10 @@ def _print_unknown(distro: Distro, unknown: Sequence[str]) -> None:
     """On stderr, so that the packages on stdout can go straight to the package manager."""
     if unknown:
         names = " ".join(_safe(name) for name in unknown)
-        print(f"sysneeds: not packaged by {distro.id}: {names}", file=sys.stderr)
+        print(f"pkgpls: not packaged by {distro.id}: {names}", file=sys.stderr)
     for name in unknown:
         if note := _absent(name, distro, listing=True):
-            print(f"sysneeds: {_safe(name)}: {note}", file=sys.stderr)
+            print(f"pkgpls: {_safe(name)}: {note}", file=sys.stderr)
 
 
 def _elsewhere(name: str) -> dict[str, str]:
@@ -274,10 +280,10 @@ def _where(args: argparse.Namespace) -> int:
                 detail += ", and the NVIDIA driver"
             print(f"{answer:<5}  {verdict.distro.id:<{width}}  {detail}")
         if any(result.opened for result in results.values()):
-            print("\nPython code there also opens libraries by name. `sysneeds scan` lists them.")
+            print("\nPython code there also opens libraries by name. `pkgpls scan` lists them.")
     unreadable = {path for result in results.values() for path in result.unreadable}
     for path in sorted(unreadable):
-        print(f"sysneeds: could not read {_safe(str(path))}", file=sys.stderr)
+        print(f"pkgpls: could not read {_safe(str(path))}", file=sys.stderr)
     return 0 if any(verdict.obstacle is None for verdict in verdicts) else 1
 
 
@@ -301,7 +307,7 @@ def _run(args: argparse.Namespace) -> int:
     if result.wrong_libc:
         other = "musl" if distro.libc == "glibc" else "glibc"
         print(
-            f"sysneeds: these files are built for {other}, but {distro.id} uses {distro.libc}",
+            f"pkgpls: these files are built for {other}, but {distro.id} uses {distro.libc}",
             file=sys.stderr,
         )
         return 1
@@ -328,7 +334,7 @@ def _run(args: argparse.Namespace) -> int:
             print(package)
         repositories = sorted({package.partition("@")[2] for package in packages} - {""})
         if repositories:
-            print(f"sysneeds: these need {' and '.join(repositories)} enabled", file=sys.stderr)
+            print(f"pkgpls: these need {' and '.join(repositories)} enabled", file=sys.stderr)
         _print_unknown(distro, [library for library in needs if library not in distro.packages])
     else:
         _print_text(distro, result, needs, command, checking)
@@ -469,20 +475,21 @@ def _version() -> str:
     from importlib.metadata import PackageNotFoundError, version  # slow, and rarely needed
 
     try:
-        return version("sysneeds")
+        return version("pkgpls")
     except PackageNotFoundError:
         return "(not installed)"
 
 
 class _ShowVersion(argparse.Action):
     def __call__(self, parser: argparse.ArgumentParser, *_: object) -> None:
-        print(f"sysneeds {_version()}")
+        show(sys.stdout)
+        print(f"pkgpls {_version()}")
         parser.exit()
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="sysneeds",
+        prog="pkgpls",
         description="Find the system packages your project's native binaries need.",
     )
     parser.add_argument("--version", action=_ShowVersion, nargs=0, help="show it and exit")

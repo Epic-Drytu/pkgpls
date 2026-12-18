@@ -1,8 +1,13 @@
 # Changelog
 
+## 0.4.0
+
+- Renamed from sysneeds to pkgpls: the package, the command, the module and the repository.
+  The old command name is gone; `pip install sysneeds` now installs pkgpls.
+
 ## 0.3.0
 
-- `sysneeds mcp` serves `find`, `scan` and `where` to coding agents over the Model Context
+- `pkgpls mcp` serves `find`, `scan` and `where` to coding agents over the Model Context
   Protocol, in its stateless 2026-07-28 version and the earlier ones. The tools only read.
 - `find` reads build errors: missing C headers from GCC and Clang, `-lfoo` from the linker,
   pkg-config modules from pkg-config, Meson and Cargo, and `pg_config` and other `*-config`
@@ -14,7 +19,7 @@
   and the ways build tools say that `pkg-config` itself is missing.
 - CUDA libraries such as `libcudnn.so.9` lead to NVIDIA's wheels on PyPI, one per CUDA release, read
   from the wheels themselves. Libraries of the NVIDIA driver, such as `libcuda.so.1`, are never
-  matched to a distro package: sysneeds explains where they come from.
+  matched to a distro package: pkgpls explains where they come from.
 - `find` reads what a Python built from source lacks: pyenv's warnings, CPython's `configure`
   lines and `No module named '_lzma'`. `No module named '_tkinter'` alone gets no answer, because
   the system Python packages tkinter apart.
@@ -35,8 +40,8 @@
 
 ## 0.2.0
 
-- `sysneeds find` names the package behind a library or a pasted error, on every distro.
-- `sysneeds where` tells which distros can run a program, and why not.
+- `pkgpls find` names the package behind a library or a pasted error, on every distro.
+- `pkgpls where` tells which distros can run a program, and why not.
 - `scan` and `check` fail when a file needs a newer GLIBC or GLIBCXX than the system has.
 - New distros: RHEL, Rocky, AlmaLinux and CentOS Stream 8 to 10, Amazon Linux 2023, openSUSE Leap
   and Tumbleweed, Void, Wolfi, Debian 11 and Ubuntu 20.04. Derivatives such as Linux Mint are

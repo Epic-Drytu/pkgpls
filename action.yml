@@ -1,6 +1,6 @@
-name: sysneeds
+name: pkgpls
 description: Find the system packages your project's native binaries need, on any Linux distro.
-author: sysneeds contributors
+author: pkgpls contributors
 branding:
   icon: package
   color: blue
@@ -49,7 +49,7 @@ runs:
           [[ -z "$line" ]] || args+=("$line")
         done <<< "$INPUT_PATHS"
         # -I keeps Python from importing modules out of the project being scanned.
-        start='import sys; sys.path.insert(0, sys.argv.pop(1)); from sysneeds.cli import main; sys.exit(main())'
+        start='import sys; sys.path.insert(0, sys.argv.pop(1)); from pkgpls.cli import main; sys.exit(main())'
         status=0
         report=$(python3 -I -c "$start" "$SOURCE" "$INPUT_COMMAND" "${args[@]}" 2>&1) || status=$?
         printf '%s\n' "$report"

@@ -8,7 +8,7 @@ import pytest
 pytest.importorskip("tomllib", reason="the index builder needs Python 3.11+")
 
 import build_index as bi
-from sysneeds.distro import read_table
+from pkgpls.distro import read_table
 
 
 def gz(text):

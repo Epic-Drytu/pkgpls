@@ -1,5 +1,5 @@
 #!/bin/sh
-# Prove the whole promise in a clean container: the import fails, sysneeds names the
+# Prove the whole promise in a clean container: the import fails, pkgpls names the
 # package, and the same import works after installing exactly that.
 # Run it only in a throwaway container, because it installs packages.
 set -eu
@@ -80,24 +80,24 @@ if /tmp/app/bin/python -c 'import pyodbc'; then
     echo "the image already has unixODBC, this test proves nothing" >&2
     exit 1
 fi
-if /tmp/tool/bin/sysneeds check /tmp/app; then
+if /tmp/tool/bin/pkgpls check /tmp/app; then
     echo "check should have failed" >&2
     exit 1
 fi
-packages=$(/tmp/tool/bin/sysneeds scan /tmp/app --format packages)
+packages=$(/tmp/tool/bin/pkgpls scan /tmp/app --format packages)
 echo "installing: $packages"
 # shellcheck disable=SC2086 # one argument per word
 $install $packages >/dev/null
-/tmp/tool/bin/sysneeds check /tmp/app
+/tmp/tool/bin/pkgpls check /tmp/app
 /tmp/app/bin/python -c 'import pyodbc; print("import works, pyodbc", pyodbc.version)'
 
 # Building from source: the -dev packages behind the headers a compiler asks for, installed
-# with the command that sysneeds prints, which also enables repositories such as CRB.
-target=$(/tmp/tool/bin/python -c 'from sysneeds.distro import host_distro_id; print(host_distro_id())')
+# with the command that pkgpls prints, which also enables repositories such as CRB.
+target=$(/tmp/tool/bin/python -c 'from pkgpls.distro import host_distro_id; print(host_distro_id())')
 headers="zlib.h openssl/ssl.h ffi.h sqlite3.h curl/curl.h libxml/parser.h Python.h sql.h"
 # shellcheck disable=SC2086 # one argument per word
 $install $compiler >/dev/null
-command=$(/tmp/tool/bin/sysneeds find "$headers" --distro "$target" | tail -n 1)
+command=$(/tmp/tool/bin/pkgpls find "$headers" --distro "$target" | tail -n 1)
 echo "running: $command"
 # Mirrors sometimes time out: a retry is about the network, not about the answer.
 for _ in 1 2 3; do sh -c "$command" >/dev/null && break; sleep 30; done
@@ -113,7 +113,7 @@ echo "headers compile"
 
 # Libraries that Python code opens by name, which no native file declares.
 /tmp/app/bin/pip install -q --disable-pip-version-check weasyprint
-opened=$(/tmp/tool/bin/sysneeds scan /tmp/app --distro "$target" --format json |
+opened=$(/tmp/tool/bin/pkgpls scan /tmp/app --distro "$target" --format json |
     /tmp/tool/bin/python -c 'import json, sys
 print(" ".join(sorted({entry["package"] for entry in json.load(sys.stdin)["opened_by_name"]})))')
 echo "opened by name: $opened"

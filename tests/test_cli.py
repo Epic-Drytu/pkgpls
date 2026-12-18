@@ -7,7 +7,7 @@ import pytest
 from elfbuilder import write_elf
 from mapbuilder import write_map
 
-from sysneeds import cli, distro
+from pkgpls import cli, distro
 
 
 @pytest.fixture(autouse=True)
@@ -165,9 +165,9 @@ def test_names_from_binaries_cannot_inject_terminal_or_ci_commands(tmp_path, cap
 
 def test_module_entry_point():
     result = subprocess.run(
-        [sys.executable, "-m", "sysneeds", "--version"], capture_output=True, text=True
+        [sys.executable, "-m", "pkgpls", "--version"], capture_output=True, text=True
     )
-    assert result.returncode == 0 and result.stdout.startswith("sysneeds ")
+    assert result.returncode == 0 and result.stdout.startswith("pkgpls ")
 
 
 def test_check_does_not_pass_when_something_could_not_be_read(tmp_path, capsys):

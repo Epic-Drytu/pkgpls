@@ -1,4 +1,4 @@
-"""A Model Context Protocol server on stdin and stdout, so coding agents can call sysneeds.
+"""A Model Context Protocol server on stdin and stdout, so coding agents can call pkgpls.
 
 It speaks the stateless protocol of 2026-07-28 and the earlier one, with its initialize step,
 that most clients still use. The tools only read: installing stays with the agent and its user.
@@ -100,7 +100,7 @@ TOOLS: list[dict[str, Any]] = [
 
 def _instructions() -> str:
     return (
-        "sysneeds answers from the official package indexes of these Linux releases: "
+        "pkgpls answers from the official package indexes of these Linux releases: "
         f"{', '.join(supported())}. Prefer it to guessing package names, which change between "
         "releases and are renamed over time. Its tools only read: run the install command "
         "yourself, with the user's consent."
@@ -138,7 +138,7 @@ def _run(name: str, arguments: Mapping[str, Any]) -> dict[str, Any]:
     try:
         report = json.loads(out.getvalue())
     except ValueError:
-        return _failure(err.getvalue().strip() or f"sysneeds exited with {code}")
+        return _failure(err.getvalue().strip() or f"pkgpls exited with {code}")
     if not isinstance(report, dict):  # clients of the 2025 protocol only take an object
         report = {"releases": report}
     text = json.dumps(report, indent=2)
@@ -207,7 +207,7 @@ _STATELESS_ONLY = ("ttlMs", "cacheScope")
 
 
 def _server_info() -> dict[str, str]:
-    return {"name": "sysneeds", "version": cli._version()}
+    return {"name": "pkgpls", "version": cli._version()}
 
 
 def _answer(message: object) -> dict[str, Any] | None:
