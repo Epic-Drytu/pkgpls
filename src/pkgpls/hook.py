@@ -157,6 +157,12 @@ def _verdict(command: str, packages: Any) -> list[str]:
             _as_root(command),
             "and then run the command that failed again.",
         ]
+        if not is_root():
+            lines.append(
+                "If sudo asks for a password, which you cannot type, show the user this install"
+                " line, ask them to run it in a terminal, and run the failing command again once"
+                " they have."
+            )
     else:
         lines.append(
             "Do not install these without asking the user: show them where each package"

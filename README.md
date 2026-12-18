@@ -329,7 +329,9 @@ and then run the command that failed again.
 
 Only packages from the distribution's own signed repositories get an install command. For one from
 a PPA, a COPR or another added repository, or from a repository whose signatures are off, Claude is
-told to ask you first. The hook installs nothing itself, needs no root, and adds about 0.08 s to a
+told to ask you first. Where `sudo` asks for a password, Claude cannot type it: it shows you the
+line to run, then tries again. As root, in a container or a dev container, the loop needs no one.
+The hook installs nothing itself, needs no root, and adds about 0.08 s to a
 command whose output is not such an error. Output from `docker run`, `ssh` and the like gets no
 command for this machine.
 

@@ -66,6 +66,7 @@ def test_a_failed_command_gets_the_package_checked_and_the_command(capsys):
     assert "official" in context and "http://archive.ubuntu.com/ubuntu noble/universe" in context
     assert "sudo apt-get install -y --no-remove --no-install-recommends libfuse2t64" in context
     assert "run the command that failed again" in context
+    assert "password" in context  # sudo may ask for one, which the agent cannot type
 
 
 def test_output_piped_through_tail_still_counts(capsys):
@@ -88,6 +89,7 @@ def test_root_needs_no_sudo(monkeypatch, capsys):
     monkeypatch.setattr(hook, "is_root", lambda: True)
     context = call(failure(FUSE_ERROR), capsys)[1]["hookSpecificOutput"]["additionalContext"]
     assert "\napt-get install -y" in context and "sudo" not in context
+    assert "password" not in context
 
 
 def test_a_package_not_from_the_distribution_is_not_to_be_installed_unasked(monkeypatch, capsys):
