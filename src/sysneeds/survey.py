@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -20,8 +20,18 @@ _MODULE = r"[\w.+-]+"
 _QUOTE = "[\"'`\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
 _VERSION = re.compile(r"(?<!\w)(GLIBC|GLIBCXX)_(\d+(?:\.\d+)+)")
 
+
+def _library_file(name: str) -> str:
+    """libgobject-2.0.so.0 for gobject-2.0-0, libcairo.so.2 for cairo-2, libGL.so for GL."""
+    if _is_library(name):
+        return name
+    name = name.removeprefix("lib")
+    numbered = re.fullmatch(r"(.+?)-(\d+)", name)
+    return f"lib{numbered[1]}.so.{numbered[2]}" if numbered else f"lib{name}.so"
+
+
 # How loaders, compilers, linkers and pkg-config say that something is missing.
-_ERRORS = [
+_ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
     (re.compile(pattern), kind)
     for pattern, kind in (
         (rf"({_LIBRARY}): cannot open shared object file", "{}"),
@@ -43,6 +53,20 @@ _ERRORS = [
         (rf"checking for ({_HEADER})\.\.\. no", "{}"),  # configure scripts, Ruby's mkmf
         (rf"Could NOT find ({_MODULE})", "cmake:{}"),  # CMake find modules
         (rf"package configuration file provided by {_QUOTE}?\"?({_MODULE})", "cmake:{}"),
+        (rf"Configuration failed because ({_MODULE}) was not found", "{}.pc"),  # R packages
+        (
+            r"Could not find (?:directory of )?(OpenSSL) (?:installation|via pkg-config)",
+            "openssl.pc",
+        ),
+        # pkg-config itself, as Rust's build scripts, Meson and configure scripts miss it
+        (
+            r"(pkg-config)(?:`?\s{1,20}(?:command\s{1,20})?could\s{1,20}not\s{1,20}be\s{1,20}found"
+            r"|: (?:command )?not found)|Did not find (pkg-config) by name",
+            "pkg-config",
+        ),
+        # ctypes and cffi, which take Windows-style names such as gobject-2.0-0 too
+        (rf"cannot load library {_QUOTE}({_DOTTED}){_QUOTE}", _library_file),
+        (rf"no library called {_QUOTE}({_DOTTED}){_QUOTE} was found", _library_file),
     )
 ]
 # Anything else that looks like a name. After a slash it is the file that failed to load, not
@@ -86,10 +110,11 @@ def names_in(text: str) -> list[str]:
     CMake package cmake:ZLIB.
     """
     found = [
-        kind.format(match[1])
+        kind(name) if callable(kind) else kind.format(name)
         for error, kind in _ERRORS
         for match in error.finditer(text)
-        if not error.pattern.startswith(_LIBRARY_ERRORS) or _is_library(match[1])
+        if (name := next(group for group in match.groups() if group))
+        and (not error.pattern.startswith(_LIBRARY_ERRORS) or _is_library(name))
     ]
     found += [match[0] for match in _VERSION.finditer(text)]
     if not found:
@@ -113,6 +138,8 @@ def provider(name: str, distro: Distro) -> str | None:
         return f"{family} {offered}" if enough else None
     if name in distro.packages:
         return distro.packages[name]
+    if name.endswith(".so") and (library := distro.library_named(name[3:-3])):
+        return distro.packages[library]
     if name.startswith("cmake:"):
         module = _headers().get(name.lower())
     else:

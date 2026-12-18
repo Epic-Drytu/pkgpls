@@ -56,6 +56,7 @@
 "libvulkan.so.1" = "vulkan-loader"
 
 [alpine.fallback]
+"pc:pkg-config" = "pkgconf"
 "pc:boost" = "boost-dev"
 "pc:libc" = "musl-dev"
 "pc:libcrypt" = "musl-dev"
@@ -63,6 +64,7 @@
 "pc:snappy" = "snappy-dev"
 
 [amazonlinux.fallback]
+"pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "boost-devel"
 "pc:ldap" = "openldap-devel"
 "pc:libc" = "glibc-devel"
@@ -71,11 +73,13 @@
 "pc:pam" = "pam-devel"
 
 [arch.fallback]
+"pc:pkg-config" = "pkgconf"
 "pc:boost" = "boost"
 "pc:libc" = "glibc"
 "pc:linux" = "linux-api-headers"
 
 [debian.fallback]
+"pc:pkg-config" = "pkg-config"
 "pc:boost" = "libboost-dev"
 "pc:bzip2" = "libbz2-dev"
 "pc:cups" = "libcups2-dev"
@@ -90,6 +94,7 @@
 "pc:pam" = "libpam0g-dev"
 
 [fedora.fallback]
+"pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "boost-devel"
 "pc:hdf5" = "hdf5-devel"
 "pc:libc" = "glibc-devel"
@@ -97,6 +102,7 @@
 "pc:openblas" = "openblas-devel"
 
 [opensuse.fallback]
+"pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "libboost_headers-devel"
 "pc:cups" = "cups-devel"
 "pc:gmp" = "gmp-devel"
@@ -110,6 +116,7 @@
 "pc:snappy" = "snappy-devel"
 
 [rhel.fallback]
+"pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "boost-devel"
 "pc:cups" = "cups-devel"
 "pc:gmp" = "gmp-devel"
@@ -122,11 +129,13 @@
 "pc:readline" = "readline-devel"
 
 [tumbleweed.fallback]
+"pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "libboost_headers-devel"
 "pc:libc" = "glibc-devel"
 "pc:linux" = "linux-glibc-devel"
 
 [ubuntu.fallback]
+"pc:pkg-config" = "pkg-config"
 "pc:boost" = "libboost-dev"
 "pc:bzip2" = "libbz2-dev"
 "pc:cups" = "libcups2-dev"
@@ -141,6 +150,7 @@
 "pc:pam" = "libpam0g-dev"
 
 [void.fallback]
+"pc:pkg-config" = "pkgconf"
 "pc:boost" = "boost-devel"
 "pc:bzip2" = "bzip2-devel"
 "pc:eigen3" = "eigen"
@@ -191,6 +201,7 @@
 "pc:zlib" = "zlib-devel"
 
 [wolfi.fallback]
+"pc:pkg-config" = "pkgconf"
 "pc:boost" = "boost-dev"
 "pc:bzip2" = "bzip2-dev"
 "pc:libc" = "glibc-dev"
@@ -200,4 +211,5 @@
 "pc:snappy" = "snappy-dev"
 
 ["opensuse:15.6".fallback]
+"pc:pkg-config" = "pkg-config"
 "pc:boost" = "libboost_headers1_75_0-devel"

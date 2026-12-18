@@ -45,7 +45,7 @@ def distros(monkeypatch):
             ["libstdc++.so.6"],
         ),
         ("\tliba.so.0 => not found\n\tlibb-2.so.1 => not found", ["liba.so.0", "libb-2.so.1"]),
-        ("OSError: cannot load library 'libgobject-2.0-0'", []),
+        ("OSError: cannot load library 'libgobject-2.0-0'", ["libgobject-2.0.so.0"]),
         ("a.c:1:10: fatal error: openssl/ssl.h: No such file or directory", ["openssl/ssl.h"]),
         ("a.c:1:10: fatal error: 'sql.h' file not found", ["sql.h"]),
         ("/usr/bin/ld: cannot find -lssl: No such file or directory", ["-lssl"]),
@@ -57,6 +57,15 @@ def distros(monkeypatch):
         ('ERROR: Dependency "cairo" not found, tried pkgconfig', ["cairo.pc"]),
         ("Error: pg_config executable not found.", ["pg_config"]),
         ("checking for pg_config... no", ["pg_config"]),
+        ("Configuration failed because libxml-2.0 was not found. Try", ["libxml-2.0.pc"]),
+        ("Could not find directory of OpenSSL installation, and this", ["openssl.pc"]),
+        ("unfortunately `pkg-config`\n  could not be found. If", ["pkg-config"]),
+        ("./configure: line 9: pkg-config: command not found", ["pkg-config"]),
+        ("Did not find pkg-config by name 'pkg-config'", ["pkg-config"]),
+        ("OSError: cannot load library 'gobject-2.0-0': gobject-2.0-0", ["libgobject-2.0.so.0"]),
+        ("cannot load library 'libcairo.so.2': libcairo.so.2: cannot", ["libcairo.so.2"]),
+        ('OSError: no library called "cairo-2" was found', ["libcairo.so.2"]),
+        ("cannot load library 'GL'", ["libGL.so"]),
         ("checking for zlib.h... no\nchecking for unistd.h... yes", ["zlib.h"]),
         ("  Could NOT find ZLIB (missing: ZLIB_LIBRARY ZLIB_INCLUDE_DIR)", ["cmake:ZLIB"]),
         (
@@ -97,6 +106,8 @@ def test_provider_of_a_symbol_version_is_a_release_that_is_new_enough():
         ("zlib.pc", "zlib-dev"),
         ("unknown.h", None),
         ("openssl", None),
+        ("libcairo.so", "libcairo2"),
+        ("libnope.so", None),
     ],
 )
 def test_provider_of_what_a_compiler_asks_for(tmp_path, monkeypatch, name, package):
@@ -105,6 +116,7 @@ def test_provider_of_what_a_compiler_asks_for(tmp_path, monkeypatch, name, packa
     monkeypatch.setattr(survey, "HEADERS", write_map(tmp_path / "h.gz", names))
     survey._headers.cache_clear()
     modules = {f"pc:{name}": f"{name}-dev" for name in ("openssl", "xrandr", "zlib")}
+    modules |= {"libcairo.so.1": "old", "libcairo.so.2": "libcairo2"}
     assert provider(name, Distro("debian:13", modules)) == package
     survey._headers.cache_clear()
 
@@ -211,8 +223,10 @@ def test_check_uses_the_versions_of_this_machine(tmp_path, capsys, monkeypatch):
         "fatal error: " + "a/" * 50_000,
         ("Package 'a', required by " + "x" * 150) * 1000,
         "a" + "." * 100_000 + "h",
+        "cannot load library '" + "a-1" * 50_000,
+        ("pkg-config" + " " * 19) * 10_000,
     ],
-    ids=["dotted", "loader", "ldd", "header", "pkg-config", "dots"],
+    ids=["dotted", "loader", "ldd", "header", "pkg-config", "dots", "cffi", "spaces"],
 )
 def test_hostile_logs_take_linear_time(text):
     # A log comes from a build that anybody can write. These took minutes with the first patterns.

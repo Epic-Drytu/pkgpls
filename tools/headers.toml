@@ -49,6 +49,7 @@
 # Programs that build scripts call to find a library.
 "curl-config" = "libcurl"
 "pg_config" = "libpq"
+"pkg-config" = "pkg-config"
 "xml2-config" = "libxml-2.0"
 "xslt-config" = "libxslt"
 
