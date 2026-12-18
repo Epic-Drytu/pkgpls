@@ -211,6 +211,8 @@ usr/lib/x86_64-linux-gnu/pkgconfig/glib-2.0.pc libdevel/libglib2.0-dev
 usr/include/x86_64-linux-gnu/sys/socket.h libdevel/libc6-dev
 usr/include/taken.h libdevel/nomodule-dev
 usr/include/glib-2.0/taken.h libdevel/libglib2.0-dev
+usr/lib/x86_64-linux-gnu/cmake/OpenSSL/OpenSSLConfig.cmake libdevel/libssl-dev
+usr/share/glib-2.0/cmake/glib-config.cmake libdevel/libglib2.0-dev
 """
 
 
@@ -218,6 +220,7 @@ def test_headers_lead_to_the_module_of_their_only_owner():
     headers = bi.build_headers(CONTENTS.splitlines(), {"z/": "zlib"})
     assert headers["openssl/"] == "openssl" and "openssl/ssl.h" not in headers
     assert headers["-lssl"] == "openssl"
+    assert headers["cmake:openssl"] == "openssl" and headers["cmake:glib"] == "glib-2.0"
     assert headers["X11/extensions/Xrandr.h"] == "xrandr" and "X11/" not in headers
     assert headers["glib.h"] == "glib-2.0"
     assert headers["sys/"] == "libc" and headers["z/"] == "zlib"

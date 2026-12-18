@@ -11,6 +11,8 @@ python=python3
 case $ID in
     debian | ubuntu)
         export DEBIAN_FRONTEND=noninteractive
+        # Older fontconfig gives this to group staff, which the local CI sandbox does not have.
+        mkdir -p /usr/local/share/fonts
         apt-get update -qq
         apt-get install -qqy python3-venv >/dev/null
         install="apt-get install -qqy --no-remove --no-install-recommends"
@@ -94,10 +96,13 @@ $install $compiler >/dev/null
 command=$(/tmp/tool/bin/sysneeds find "$headers" --distro "$target" | tail -n 1)
 echo "running: $command"
 sh -c "$command" >/dev/null
+# Python.h is wherever the named package put it: not every distro calls the module python3.
+cflags="$(pkg-config --cflags zlib openssl libffi sqlite3 libcurl libxml-2.0 odbc)"
+cflags="$cflags -I$(dirname "$(find /usr/include -name Python.h | head -n 1)")"
 for header in $headers; do
     printf '#include <%s>\n' "$header" >/tmp/header.c
-    # shellcheck disable=SC2046 # one flag per word
-    cc -fsyntax-only $(pkg-config --cflags zlib openssl libffi sqlite3 libcurl libxml-2.0 python3 odbc) /tmp/header.c
+    # shellcheck disable=SC2086 # one flag per word
+    cc -fsyntax-only $cflags /tmp/header.c
 done
 echo "headers compile"
 

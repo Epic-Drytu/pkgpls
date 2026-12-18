@@ -36,14 +36,20 @@ _ERRORS = [
         (rf"Package {_QUOTE}?({_MODULE}){_QUOTE}? was not found in the pkg-config", "{}.pc"),
         (rf"Package {_QUOTE}({_MODULE}){_QUOTE}, required by [^\n]{{0,200}}?, not found", "{}.pc"),
         (rf"The system library {_QUOTE}({_MODULE}){_QUOTE} required by crate", "{}.pc"),  # Cargo
-        (r"\b(pg_config|curl-config|xml2-config|xslt-config)\b.{0,20}not found", "{}"),
+        (
+            r"\b(pg_config|curl-config|xml2-config|xslt-config)\b.{0,20}(?:not found|\.\.\. no)",
+            "{}",
+        ),
+        (rf"checking for ({_HEADER})\.\.\. no", "{}"),  # configure scripts, Ruby's mkmf
+        (rf"Could NOT find ({_MODULE})", "cmake:{}"),  # CMake find modules
+        (rf"package configuration file provided by {_QUOTE}?\"?({_MODULE})", "cmake:{}"),
     )
 ]
 # Anything else that looks like a name. After a slash it is the file that failed to load, not
 # the library it lacks.
 _NAMES = re.compile(
     rf"(?<![^\s\"'`<]){_HEADER}(?![^\s\"'`>:,])|(?<!\S){_MODULE}\.pc(?!\S)|(?<!\S)-l{_MODULE}(?!\S)"
-    rf"|(?<!\S)\w+-?_?config(?!\S)|(?<![\w./+-])(?P<library>{_DOTTED})"
+    rf"|(?<!\S)\w+-?_?config(?!\S)|(?<!\S)cmake:{_MODULE}(?!\S)|(?<![\w./+-])(?P<library>{_DOTTED})"
 )
 
 
@@ -62,7 +68,8 @@ class Verdict:
 def names_in(text: str) -> list[str]:
     """Libraries, symbol versions, headers and pkg-config modules that an error message lacks.
 
-    A header is written openssl/ssl.h, a module cairo.pc and a library to link with -lz.
+    A header is written openssl/ssl.h, a module cairo.pc, a library to link with -lz and a
+    CMake package cmake:ZLIB.
     """
     found = [
         kind.format(match[1])
@@ -92,7 +99,10 @@ def provider(name: str, distro: Distro) -> str | None:
         return f"{family} {offered}" if enough else None
     if name in distro.packages:
         return distro.packages[name]
-    module = name.removesuffix(".pc") if name.endswith(".pc") else _module_of(name)
+    if name.startswith("cmake:"):
+        module = _headers().get(name.lower())
+    else:
+        module = name.removesuffix(".pc") if name.endswith(".pc") else _module_of(name)
     return distro.packages.get(f"pc:{module}")
 
 

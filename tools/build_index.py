@@ -50,6 +50,11 @@ UNWANTED = re.compile(r"(?:lib)?nvidia-.+-\d{3}(?:-server)?")
 # packages are cut down to build the distro itself: systemd-mini conflicts with systemd.
 _RPM_UNWANTED = re.compile(r".+-(?:32bit|mini)")
 _HEADER = re.compile(r"usr/include/(?:x86_64-linux-gnu/)?(\S+\.(?:h|hh|hpp|hxx))")
+# CMake's find_package(Name) looks for NameConfig.cmake or name-config.cmake.
+_CMAKE = re.compile(
+    r"usr/(?:lib/(?:x86_64-linux-gnu/)?|share/(?:[^/]+/)?)cmake/(?:[^/]+/)*"
+    r"([^/]+?)(?:-config|Config)\.cmake"
+)
 _LINK = re.compile(r"usr/lib/(?:x86_64-linux-gnu/)?lib([^/\s]+)\.so")
 # Header packages that every distro has, but that come without a pkg-config module.
 PSEUDO_MODULES = {"libc6-dev": "libc", "linux-libc-dev": "linux"}
@@ -192,7 +197,8 @@ def build(
 def build_headers(contents: Iterable[str], overrides: Mapping[str, str]) -> dict[str, str]:
     """Map what a compiler asks for to pkg-config modules, as those have the same name everywhere.
 
-    The keys are headers (zlib.h), directories with one owner (openssl/) and libraries (-lz).
+    The keys are headers (zlib.h), directories with one owner (openssl/), libraries (-lz) and
+    CMake packages (cmake:zlib).
     """
     headers: dict[str, set[str]] = defaultdict(set)
     modules: dict[str, list[str]] = defaultdict(list)
@@ -204,6 +210,8 @@ def build_headers(contents: Iterable[str], overrides: Mapping[str, str]) -> dict
             modules[package].append(module[1])
         elif match := _HEADER.fullmatch(path) or _LINK.fullmatch(path):
             headers[package].add(f"-l{match[1]}" if match.re is _LINK else match[1])
+        elif match := _CMAKE.fullmatch(path):
+            headers[package].add(f"cmake:{match[1].lower()}")
 
     # Headers are often included relative to a directory below /usr/include, as with
     # <glib.h> from glib-2.0/glib.h. Those names only count when nothing has them directly.

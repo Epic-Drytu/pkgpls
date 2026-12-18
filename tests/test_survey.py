@@ -56,6 +56,13 @@ def distros(monkeypatch):
         ("The system library `openssl` required by crate `openssl-sys`", ["openssl.pc"]),
         ('ERROR: Dependency "cairo" not found, tried pkgconfig', ["cairo.pc"]),
         ("Error: pg_config executable not found.", ["pg_config"]),
+        ("checking for pg_config... no", ["pg_config"]),
+        ("checking for zlib.h... no\nchecking for unistd.h... yes", ["zlib.h"]),
+        ("  Could NOT find ZLIB (missing: ZLIB_LIBRARY ZLIB_INCLUDE_DIR)", ["cmake:ZLIB"]),
+        (
+            'Could not find a package configuration file provided by "Qt6" with any of',
+            ["cmake:Qt6"],
+        ),
         ("#include <zlib.h>", ["zlib.h"]),
         ("openssl/ssl.h cairo.pc -lz pg_config", ["openssl/ssl.h", "cairo.pc", "-lz", "pg_config"]),
         # Only the error counts in a build log, not the files that it names on the way.
@@ -84,6 +91,9 @@ def test_provider_of_a_symbol_version_is_a_release_that_is_new_enough():
         ("X11/extensions/other.h", None),
         ("X11/Xlib.h", None),
         ("-lz", "zlib-dev"),
+        ("cmake:ZLIB", "zlib-dev"),
+        ("cmake:zlib", "zlib-dev"),
+        ("cmake:Nope", None),
         ("zlib.pc", "zlib-dev"),
         ("unknown.h", None),
         ("openssl", None),
@@ -91,6 +101,7 @@ def test_provider_of_a_symbol_version_is_a_release_that_is_new_enough():
 )
 def test_provider_of_what_a_compiler_asks_for(tmp_path, monkeypatch, name, package):
     names = {"openssl/": "openssl", "X11/extensions/Xrandr.h": "xrandr", "-lz": "zlib"}
+    names["cmake:zlib"] = "zlib"
     monkeypatch.setattr(survey, "HEADERS", write_map(tmp_path / "h.gz", names))
     survey._headers.cache_clear()
     modules = {f"pc:{name}": f"{name}-dev" for name in ("openssl", "xrandr", "zlib")}
