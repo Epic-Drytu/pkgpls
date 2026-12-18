@@ -34,6 +34,11 @@ case $ID in
     opensuse-leap | opensuse-tumbleweed)
         python=python3.13
         [ "$VERSION_ID" != 15.6 ] || python=python3.11
+        # Codec and non-free repositories are not needed, and their mirrors time out.
+        for repo in $(zypper -q lr | awk -F'|' '/openh264|non-oss|sle/ {print $2}'); do
+            zypper -q mr -d "$repo" >/dev/null
+        done
+        for _ in 1 2 3; do zypper -q --gpg-auto-import-keys ref >/dev/null && break; sleep 20; done
         zypper -q install -y --no-recommends "$(echo "$python" | tr -d .)" >/dev/null
         install="zypper -q install -y --no-recommends"
         compiler="gcc pkg-config"
