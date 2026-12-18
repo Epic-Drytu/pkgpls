@@ -532,4 +532,15 @@ def _parser() -> argparse.ArgumentParser:
         "check", parents=[common, formats], help="exit 1 if this system lacks something"
     )
     checker.set_defaults(run=_run)
+    server = commands.add_parser(
+        "mcp", help="serve the commands to coding agents over the Model Context Protocol"
+    )
+    server.set_defaults(run=_serve)
     return parser
+
+
+def _serve(_: argparse.Namespace) -> int:
+    from .mcp import serve  # only this command needs it
+
+    serve(sys.stdin, sys.stdout)
+    return 0

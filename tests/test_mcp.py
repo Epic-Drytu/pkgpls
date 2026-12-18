@@ -1,0 +1,161 @@
+import io
+import json
+
+import pytest
+from elfbuilder import write_elf
+
+from sysneeds import mcp
+
+NEW = "2026-07-28"
+META = {
+    "io.modelcontextprotocol/protocolVersion": NEW,
+    "io.modelcontextprotocol/clientCapabilities": {},
+}
+
+
+def talk(*messages):
+    """Send JSON-RPC messages, one per line, and return the answers."""
+    lines = "".join(
+        (message if isinstance(message, str) else json.dumps(message)) + "\n"
+        for message in messages
+    )
+    out = io.StringIO()
+    mcp.serve(io.StringIO(lines), out)
+    return [json.loads(line) for line in out.getvalue().splitlines()]
+
+
+def request(method, params=None, id_=1):
+    return {"jsonrpc": "2.0", "id": id_, "method": method, "params": params or {}}
+
+
+def call(name, arguments, meta=None):
+    params = {"name": name, "arguments": arguments}
+    if meta:
+        params["_meta"] = meta
+    (answer,) = talk(request("tools/call", params))
+    return answer["result"]
+
+
+@pytest.mark.parametrize(
+    ("asked", "agreed"),
+    [("2025-06-18", "2025-06-18"), ("2025-11-25", "2025-11-25"), ("1999-01-01", "2025-11-25")],
+)
+def test_initialize_agrees_on_a_version(asked, agreed):
+    params = {
+        "protocolVersion": asked,
+        "capabilities": {},
+        "clientInfo": {"name": "t", "version": "1"},
+    }
+    (answer,) = talk(request("initialize", params))
+    result = answer["result"]
+    assert result["protocolVersion"] == agreed
+    assert result["serverInfo"]["name"] == "sysneeds"
+    assert "tools" in result["capabilities"]
+    assert "debian:13" in result["instructions"]
+
+
+def test_notifications_get_no_answer():
+    assert talk({"jsonrpc": "2.0", "method": "notifications/initialized"}) == []
+
+
+def test_tools_are_listed_in_a_stable_order_and_only_read():
+    (answer,) = talk(request("tools/list"))
+    tools = answer["result"]["tools"]
+    assert [tool["name"] for tool in tools] == ["find_package", "scan_files", "where_runs"]
+    for tool in tools:
+        assert tool["inputSchema"]["type"] == "object"
+        assert tool["annotations"]["readOnlyHint"] is True
+        assert "guess" in tool["description"] or tool["name"] != "find_package"
+
+
+def test_find_package_answers_with_the_package():
+    result = call(
+        "find_package",
+        {"text": "libGL.so.1: cannot open shared object file", "distro": "debian:13"},
+    )
+    assert result["isError"] is False
+    assert result["structuredContent"]["libGL.so.1"]["debian:13"]["package"] == "libgl1"
+    assert json.loads(result["content"][0]["text"]) == result["structuredContent"]
+
+
+def test_find_package_takes_text_that_looks_like_an_option():
+    result = call("find_package", {"text": "-lz", "distro": "debian:13"})
+    assert result["structuredContent"]["-lz"]["debian:13"]["package"] == "zlib1g-dev"
+
+
+def test_find_package_never_reads_the_protocol_stream():
+    result = call("find_package", {"text": "-"})
+    assert result["isError"] is True
+
+
+def test_a_wrong_distro_is_a_tool_error_with_the_choices():
+    result = call("find_package", {"text": "libz.so.1", "distro": "nope:1"})
+    assert result["isError"] is True
+    assert "debian:13" in result["content"][0]["text"]
+
+
+def test_scan_files_reads_a_directory(tmp_path):
+    write_elf(tmp_path / "app", ["libGL.so.1", "libc.so.6"])
+    result = call("scan_files", {"paths": [str(tmp_path)], "distro": "debian:13"})
+    assert result["isError"] is False
+    assert result["structuredContent"]["packages"] == ["libgl1"]
+
+
+def test_where_runs_tells_each_release(tmp_path):
+    write_elf(tmp_path / "app", ["libc.so.6"])
+    result = call("where_runs", {"paths": [str(tmp_path)]})
+    # Clients of the 2025 protocol only take an object here.
+    releases = {verdict["distro"] for verdict in result["structuredContent"]["releases"]}
+    assert {"debian:13", "alpine:3.25"} <= releases
+
+
+def test_missing_arguments_are_a_tool_error():
+    assert call("scan_files", {})["isError"] is True
+
+
+def test_unknown_tool_is_a_protocol_error():
+    (answer,) = talk(request("tools/call", {"name": "rm", "arguments": {}}))
+    assert answer["error"]["code"] == -32602
+
+
+@pytest.mark.parametrize(
+    ("message", "code"),
+    [("{not json", -32700), (json.dumps(request("nope")), -32601), ("[1, 2]", -32600)],
+)
+def test_bad_messages_get_json_rpc_errors(message, code):
+    (answer,) = talk(message)
+    assert answer["error"]["code"] == code
+
+
+def test_ping_and_unknown_notifications():
+    assert talk(request("ping"), {"jsonrpc": "2.0", "method": "notifications/x"}) == [
+        {"jsonrpc": "2.0", "id": 1, "result": {}}
+    ]
+
+
+def test_stateless_discover():
+    (answer,) = talk(request("server/discover", {"_meta": META}))
+    result = answer["result"]
+    assert NEW in result["supportedVersions"]
+    assert result["resultType"] == "complete"
+    assert result["ttlMs"] >= 0 and result["cacheScope"] == "public"
+    assert result["_meta"]["io.modelcontextprotocol/serverInfo"]["name"] == "sysneeds"
+
+
+def test_stateless_tool_call_marks_the_result():
+    result = call("find_package", {"text": "zlib.h", "distro": "debian:13"}, meta=META)
+    assert result["resultType"] == "complete"
+    assert result["structuredContent"]["zlib.h"]["debian:13"]["package"] == "zlib1g-dev"
+
+
+def test_stateless_tools_list_is_cacheable():
+    (answer,) = talk(request("tools/list", {"_meta": META}))
+    assert answer["result"]["cacheScope"] == "public"
+
+
+def test_unsupported_version_lists_the_supported_ones():
+    meta = {**META, "io.modelcontextprotocol/protocolVersion": "2099-01-01"}
+    (answer,) = talk(request("tools/list", {"_meta": meta}))
+    assert answer["error"]["code"] == -32022
+    assert answer["error"]["data"]["requested"] == "2099-01-01"
+    assert NEW in answer["error"]["data"]["supported"]

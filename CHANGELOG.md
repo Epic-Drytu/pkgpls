@@ -2,6 +2,8 @@
 
 ## 0.3.0
 
+- `sysneeds mcp` serves `find`, `scan` and `where` to coding agents over the Model Context
+  Protocol, in its stateless 2026-07-28 version and the earlier ones. The tools only read.
 - `find` reads build errors: missing C headers from GCC and Clang, `-lfoo` from the linker,
   pkg-config modules from pkg-config, Meson and Cargo, and `pg_config` and other `*-config`
   programs. A header leads to the package with its development files on every distro.

@@ -296,8 +296,40 @@ The report also goes to the job summary:
 
 ### Coding agents
 
-Agents write package names from memory, and a name that is right for one distro fails on the next. Put
-this in your `AGENTS.md` or `CLAUDE.md`:
+`sysneeds mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An agent
+then has three tools, `find_package`, `scan_files` and `where_runs`, and calls them instead of
+writing package names from memory, which are right for one distro and wrong on the next. The tools
+only read: installing stays with the agent and you.
+
+Claude Code:
+
+```bash
+claude mcp add sysneeds -- sysneeds mcp
+```
+
+Codex, in `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.sysneeds]
+command = "sysneeds"
+args = ["mcp"]
+```
+
+Cursor (`.cursor/mcp.json`), Gemini CLI (`~/.gemini/settings.json`) and Claude Desktop:
+
+```json
+{ "mcpServers": { "sysneeds": { "command": "sysneeds", "args": ["mcp"] } } }
+```
+
+VS Code (`.vscode/mcp.json`):
+
+```json
+{ "servers": { "sysneeds": { "type": "stdio", "command": "sysneeds", "args": ["mcp"] } } }
+```
+
+It speaks the stateless protocol of 2026-07-28 and the earlier ones with an `initialize` step, and
+is tested with the official MCP SDK in both. Agents without MCP can use the command line. Put this
+in your `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
 When a shared library, a C header, a pkg-config module or a GLIBC version is missing, do not guess
@@ -305,6 +337,8 @@ the package. Pipe the error or the build log to `sysneeds find - --format json`.
 the system packages of a Dockerfile, run
 `sysneeds scan <virtualenv or binary> --distro <base image> --format json`.
 ```
+
+<!-- mcp-name: io.github.lucas-gonzales-dev/sysneeds -->
 
 ### Reference
 
