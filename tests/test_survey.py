@@ -228,14 +228,11 @@ def test_gpu_libraries_lead_to_pypi_or_to_the_driver(capsys, tmp_path, monkeypat
     survey._pypi.cache_clear()
     assert cli.main(["find", "libcudnn.so.9: cannot open shared object file"]) == 0
     out = capsys.readouterr().out
-    assert "pip    a-cu12 or a-cu13" in out and out.endswith("\npip install a-cu13\n")
+    assert "pip    a-cu12 or a-cu13" in out and "torch.version.cuda" in out
     report = json.loads(
         cli.main(["find", "libcudnn.so.9", "--format=json"]) or capsys.readouterr().out
     )
-    assert report["libcudnn.so.9"]["pip"] == {
-        "packages": ["a-cu12", "a-cu13"],
-        "install": "pip install a-cu13",
-    }
+    assert report["libcudnn.so.9"]["pip"] == {"packages": ["a-cu12", "a-cu13"]}
     for library in ("libcuda.so.1", "libnvidia-ml.so.1", "libGLX_nvidia.so.0"):
         assert cli.main(["find", library]) == 0
         assert "--gpus all" in capsys.readouterr().out

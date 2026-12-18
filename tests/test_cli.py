@@ -180,7 +180,7 @@ def test_check_does_not_pass_when_something_could_not_be_read(tmp_path, capsys):
 def test_scan_explains_gpu_libraries(tmp_path, capsys):
     write_elf(tmp_path / "x.so", ["libGL.so.1", "libcuda.so.1", "libcudnn.so.9", "libnope.so.1"])
     _, out, _ = run(capsys, "scan", tmp_path, "--distro", "debian:13")
-    assert "but on PyPI" in out and "pip install nvidia-cudnn-cu" in out
+    assert "but on PyPI" in out and "nvidia-cudnn-cu12" in out and "torch.version" in out
     assert "From the NVIDIA driver" in out and "--gpus all" in out
     unknown = out.partition("install from the vendor")[2]
     assert "libnope.so.1" in unknown and "libcuda" not in unknown and "libcudnn" not in unknown

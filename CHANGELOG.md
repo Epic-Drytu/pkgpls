@@ -6,6 +6,11 @@
   pkg-config modules from pkg-config, Meson and Cargo, and `pg_config` and other `*-config`
   programs. A header leads to the package with its development files on every distro.
 - `find` takes a whole build log on stdin and keeps only what its errors name.
+- `find` reads CMake (`Could NOT find ZLIB`, missing `Qt6Config.cmake`) and autoconf
+  (`checking for zlib.h... no`) errors. 1,078 CMake package names lead to their packages.
+- CUDA libraries such as `libcudnn.so.9` lead to NVIDIA's wheels on PyPI, one per CUDA release, read
+  from the wheels themselves. Libraries of the NVIDIA driver, such as `libcuda.so.1`, are never
+  matched to a distro package: sysneeds explains where they come from.
 - `scan` and `check` list libraries that Python code opens by name with `ctypes` or `cffi`, apart
   from the others, because they can be optional.
 - RHEL family: packages that are only in CRB or EPEL are marked, and the install command enables

@@ -67,8 +67,8 @@ it. `sysneeds` joins the two.
 
 ### `find`: what does this error want?
 
-It reads the errors of the loader, `ldd`, GCC, Clang, `ld`, pkg-config, Meson and Cargo. Give it a
-whole log: when the log has an error, only what the error names counts.
+It reads the errors of the loader, `ldd`, GCC, Clang, `ld`, pkg-config, CMake, autoconf, Meson and
+Cargo. Give it a whole log: when the log has an error, only what the error names counts.
 
 ```console
 $ pip install psycopg2 2>&1 | sysneeds find -
@@ -91,7 +91,21 @@ On debian:13:
 apt-get install --no-install-recommends libpq-dev
 ```
 
-With `libpq-dev` installed, psycopg2 builds. Names work too: `libGL.so.1`, `openssl/ssl.h`, `cairo.pc`, `-lz`, `pg_config`, `GLIBC_2.38`.
+With `libpq-dev` installed, psycopg2 builds. CMake works the same way:
+
+```console
+$ cmake -B build 2>&1 | sysneeds find - --distro fedora:45
+cmake:ZLIB
+
+  fedora  45  zlib-ng-compat-devel
+
+On fedora:45:
+
+dnf install -y zlib-ng-compat-devel
+```
+
+Names work too: `libGL.so.1`, `openssl/ssl.h`, `cairo.pc`, `-lz`, `pg_config`, `cmake:Qt6`,
+`GLIBC_2.38`.
 Packages from a repository that is off by default say so, and the command turns it on:
 
 ```console
@@ -107,6 +121,25 @@ dnf install -y epel-release && dnf install -y --enablerepo=crb libsodium-devel
 
 In a script, `--format packages` prints only the names, and `--format json` adds the command for
 each distro.
+
+GPU libraries are not all a distro's business. The CUDA libraries come as wheels on PyPI, one per
+CUDA release. sysneeds lists the libraries inside NVIDIA's wheels:
+
+```console
+$ sysneeds find "ImportError: libcudnn.so.9: cannot open shared object file"
+libcudnn.so.9
+
+  arch           cudnn
+  ubuntu  26.04  nvidia-cudnn
+  pip            nvidia-cudnn-cu11 or nvidia-cudnn-cu12 or nvidia-cudnn-cu13
+
+Take the wheels for the CUDA release your framework was built for. For PyTorch:
+python -c 'import torch; print(torch.version.cuda)'
+```
+
+`libcuda.so.1` and the other libraries of the NVIDIA driver are never matched to a package: they
+must match the kernel module, and a wrong one can take the display down. sysneeds says where they
+come from instead, and in a container that is `--gpus all` with the NVIDIA Container Toolkit.
 
 ### `where`: will it run there?
 

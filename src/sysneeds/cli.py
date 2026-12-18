@@ -60,6 +60,12 @@ def _require(paths: Sequence[Path]) -> None:
             raise FileNotFoundError(f"no such file or directory: {path}")
 
 
+CUDA_CHOICE = (
+    "Take the wheels for the CUDA release your framework was built for. For PyTorch:\n"
+    "python -c 'import torch; print(torch.version.cuda)'"
+)
+
+
 def _find(args: argparse.Namespace) -> int:
     text = sys.stdin.read() if args.text == ["-"] else " ".join(args.text)
     names = names_in(text)
@@ -116,7 +122,8 @@ def _answers_report(answers: Mapping[str, Mapping[str, str]]) -> dict[str, objec
             for distro, found in by_distro.items()
         }
         if pip := pip_packages(name):
-            entry["pip"] = {"packages": pip, "install": f"pip install {pip[-1]}"}
+            single = {"install": f"pip install {pip[0]}"} if len(pip) == 1 else {}
+            entry["pip"] = {"packages": pip, **single}
         if from_driver(name):
             entry["nvidia_driver"] = DRIVER_ADVICE
         report[name] = entry
@@ -155,13 +162,17 @@ def _print_command_for(wanted: str | None, names: Sequence[str], *, unattended: 
             command = distro.install_command(packages, unattended=unattended)
             print(f"\nOn {distro.id}:\n\n{command}")
     missing = [name for name in names if not (wanted and provider(name, find_distro(wanted)))]
-    # The newest CUDA release that has the library, which is what current frameworks use.
-    wheels = sorted({pip[-1] for name in missing if (pip := pip_packages(name))})
-    if wheels:
-        print(
-            "\nWith pip, for the CUDA release your framework uses:\n\n"
-            f"pip install {' '.join(wheels)}"
-        )
+    _print_pip([pip for name in missing if (pip := pip_packages(name))])
+
+
+def _print_pip(choices: Sequence[Sequence[str]]) -> None:
+    """One pip command, or how to choose when each CUDA release has its own wheel."""
+    if not choices:
+        return
+    if all(len(choice) == 1 for choice in choices):
+        print(f"\npip install {' '.join(sorted({choice[0] for choice in choices}))}")
+    else:
+        print(f"\n{CUDA_CHOICE}")
 
 
 def _where(args: argparse.Namespace) -> int:
@@ -339,7 +350,7 @@ def _print_text(
     if from_pip:
         print(("\n" if known else "") + f"Not packaged by {distro.id}, but on PyPI:\n")
         _print_table(from_pip)
-        print(f"\npip install {' '.join(sorted({row[0].split()[-1] for row in from_pip}))}")
+        _print_pip([row[0].split(" or ") for row in from_pip])
     if driver:
         print(("\n" if known or from_pip else "") + "From the NVIDIA driver:\n")
         _print_table(driver)
