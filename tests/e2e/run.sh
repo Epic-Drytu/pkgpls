@@ -35,9 +35,8 @@ case $ID in
         python=python3.13
         [ "$VERSION_ID" != 15.6 ] || python=python3.11
         # Codec and non-free repositories are not needed, and their mirrors time out.
-        for repo in $(zypper -q lr | awk -F'|' '/openh264|non-oss|sle/ {print $2}'); do
-            zypper -q mr -d "$repo" >/dev/null
-        done
+        zypper -q mr -d repo-openh264 repo-non-oss repo-update-non-oss repo-sle-update \
+            >/dev/null 2>&1 || true
         for _ in 1 2 3; do zypper -q --gpg-auto-import-keys ref >/dev/null && break; sleep 20; done
         zypper -q install -y --no-recommends "$(echo "$python" | tr -d .)" >/dev/null
         install="zypper -q install -y --no-recommends"
@@ -100,10 +99,11 @@ headers="zlib.h openssl/ssl.h ffi.h sqlite3.h curl/curl.h libxml/parser.h Python
 $install $compiler >/dev/null
 command=$(/tmp/tool/bin/sysneeds find "$headers" --distro "$target" | tail -n 1)
 echo "running: $command"
-sh -c "$command" >/dev/null
+# Mirrors sometimes time out: a retry is about the network, not about the answer.
+for _ in 1 2 3; do sh -c "$command" >/dev/null && break; sleep 30; done
 # Python.h is wherever the named package put it: not every distro calls the module python3.
 cflags="$(pkg-config --cflags zlib openssl libffi sqlite3 libcurl libxml-2.0 odbc)"
-cflags="$cflags -I$(dirname "$(find /usr/include -name Python.h | head -n 1)")"
+for python_h in /usr/include/python3*/Python.h; do cflags="$cflags -I${python_h%/*}"; done
 for header in $headers; do
     printf '#include <%s>\n' "$header" >/tmp/header.c
     # shellcheck disable=SC2086 # one flag per word

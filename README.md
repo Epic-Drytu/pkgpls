@@ -141,6 +141,24 @@ python -c 'import torch; print(torch.version.cuda)'
 must match the kernel module, and a wrong one can take the display down. sysneeds says where they
 come from instead, and in a container that is `--gpus all` with the NVIDIA Container Toolkit.
 
+The loader stops at the first missing library, so a browser or a game engine fails twenty times in
+a row. `scan` reads every file at once:
+
+```console
+$ sysneeds scan ~/.cache/ms-playwright --format packages
+alsa-lib
+at-spi2-atk
+...
+```
+
+Renamed packages are a trap too. On Ubuntu 24.04 an AppImage asks for `libfuse.so.2`, and the
+`libfuse2` that most guides name no longer exists:
+
+```console
+$ ./app.AppImage 2>&1 | sysneeds find - --distro ubuntu:24.04 --format packages
+libfuse2t64
+```
+
 ### `where`: will it run there?
 
 `version 'GLIBC_2.38' not found` cannot be fixed by installing something, so it is better to know
@@ -307,7 +325,11 @@ It was compared with the systems themselves:
   names the package, it is installed, the import works. Then the packages it names for 8 common C
   headers are installed with the command it prints, and each header compiles. Then the libraries it
   finds in WeasyPrint's Python code are installed, and WeasyPrint imports. Debian 11, Ubuntu 20.04
-  and openSUSE 16.1 only have the maps.
+  and openSUSE 16.1 only have the maps. On Leap 15.6 only the first step passed: its update
+  repository timed out, and without it the development packages clash with the image's libraries.
+- **Playwright on Fedora 44 and 45**, where `playwright install-deps` does not work: its Node fails
+  on `libatomic.so.1`, `find` names the package, then one `scan` of the downloaded browser names
+  24 packages, and Chromium opens a page. [The script](tests/e2e/playwright.sh) runs in Docker.
 - **The header table** comes from Debian and leads to pkg-config modules, whose names are the same
   everywhere. Checked against every header that Arch Linux ships, the answer is right 98.8% of the
   times it gives one. Names that several packages share, such as `config.h`, get no answer at all.

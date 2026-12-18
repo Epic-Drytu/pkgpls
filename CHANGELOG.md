@@ -8,6 +8,8 @@
 - `find` takes a whole build log on stdin and keeps only what its errors name.
 - `find` reads CMake (`Could NOT find ZLIB`, missing `Qt6Config.cmake`) and autoconf
   (`checking for zlib.h... no`) errors. 1,078 CMake package names lead to their packages.
+- `find` reads Rust's `openssl-sys`, R's configure scripts, cffi's names such as `gobject-2.0-0`,
+  and the ways build tools say that `pkg-config` itself is missing.
 - CUDA libraries such as `libcudnn.so.9` lead to NVIDIA's wheels on PyPI, one per CUDA release, read
   from the wheels themselves. Libraries of the NVIDIA driver, such as `libcuda.so.1`, are never
   matched to a distro package: sysneeds explains where they come from.
