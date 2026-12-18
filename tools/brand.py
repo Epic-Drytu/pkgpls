@@ -80,7 +80,7 @@ def card_svg() -> str:
 
 
 def card_png(path: Path) -> None:
-    from PIL import Image, ImageDraw, ImageFont  # only for this
+    from PIL import Image, ImageDraw, ImageFont  # type: ignore[import-not-found]  # only here
 
     image = Image.new("RGB", (1280, 640), INK)
     draw = ImageDraw.Draw(image)
