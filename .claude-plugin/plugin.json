@@ -1,0 +1,46 @@
+{
+  "name": "pkgpls",
+  "displayName": "pkgpls",
+  "version": "0.5.0",
+  "description": "When a command fails for a missing Linux library, header or module, names the package, checks that it comes from the distribution's signed repositories, and gives Claude the install command.",
+  "author": {
+    "name": "lucas-gonzales-dev",
+    "url": "https://github.com/lucas-gonzales-dev"
+  },
+  "homepage": "https://github.com/lucas-gonzales-dev/pkgpls",
+  "repository": "https://github.com/lucas-gonzales-dev/pkgpls",
+  "license": "MIT",
+  "keywords": ["linux", "packages", "dependencies", "apt", "dnf", "supply-chain", "mcp"],
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v pkgpls-hook >/dev/null 2>&1 || exit 0; exec pkgpls-hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "command -v pkgpls-hook >/dev/null 2>&1 || exit 0; exec pkgpls-hook",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  },
+  "mcpServers": {
+    "pkgpls": {
+      "command": "pkgpls",
+      "args": ["mcp"]
+    }
+  }
+}

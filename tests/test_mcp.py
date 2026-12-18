@@ -61,7 +61,8 @@ def test_notifications_get_no_answer():
 def test_tools_are_listed_in_a_stable_order_and_only_read():
     (answer,) = talk(request("tools/list"))
     tools = answer["result"]["tools"]
-    assert [tool["name"] for tool in tools] == ["find_package", "scan_files", "where_runs"]
+    names = [tool["name"] for tool in tools]
+    assert names == ["find_package", "verify_packages", "scan_files", "where_runs"]
     for tool in tools:
         assert tool["inputSchema"]["type"] == "object"
         assert tool["annotations"]["readOnlyHint"] is True
@@ -170,3 +171,33 @@ def test_a_huge_message_does_not_end_the_session():
     answers = talk("[" * 100_000, request("ping"))
     assert answers[0]["error"]["code"] in (-32700, -32600)
     assert answers[1]["result"] == {}
+
+
+def test_verify_packages_reports_where_each_package_comes_from(monkeypatch):
+    from pkgpls import verify
+    from pkgpls.verify import Check
+
+    def fake(packages, **_):
+        return [
+            Check(p, "official", "1.0", "http://deb.debian.org/debian trixie/main")
+            for p in packages
+        ]
+
+    monkeypatch.setattr(verify, "verify", fake)
+    monkeypatch.setattr("pkgpls.cli.verify", fake)
+    result = call("verify_packages", {"packages": ["libfuse2t64"]})
+    report = result["structuredContent"]
+    assert report["all_official"] is True
+    assert report["packages"][0]["verdict"] == "official"
+
+
+@pytest.mark.parametrize("packages", [[], "libfuse2t64", [1], ["x"] * 65])
+def test_verify_packages_wants_a_short_list_of_names(packages):
+    assert call("verify_packages", {"packages": packages})["isError"] is True
+
+
+def test_instructions_describe_the_loop_from_error_to_install():
+    (answer,) = talk(request("initialize", {"protocolVersion": "2025-06-18"}))
+    text = answer["result"]["instructions"]
+    assert "find_package" in text and "verify_packages" in text
+    assert "without asking" in text

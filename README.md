@@ -44,11 +44,12 @@ Better still, ask before it breaks:
 | Where will this program run? | `pkgpls where ./app` |
 | What goes in my Dockerfile? | `pkgpls scan .venv --distro debian:13` |
 | Is this machine or image complete? | `pkgpls check .venv` |
+| Where would this package come from, and is it signed? | `pkgpls verify libfuse2t64` |
 
 ## Install
 
 ```bash
-pipx install git+https://github.com/lucas-gonzales-dev/pkgpls
+pipx install pkgpls
 ```
 
 Python 3.10 or newer, no dependencies, about 3 MB. It works offline, because the package maps ship
@@ -300,12 +301,45 @@ The report also goes to the job summary:
 
 ### Coding agents
 
-`pkgpls mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server. An agent
-then has three tools, `find_package`, `scan_files` and `where_runs`, and calls them instead of
-writing package names from memory, which are right for one distro and wrong on the next. The tools
-only read: installing stays with the agent and you.
+With the Claude Code plugin, nobody pastes an error. When a command Claude runs fails because a
+library, a header or a module is missing, the plugin's hook reads the output, names the package for
+this machine's release and checks where the package manager would take it from. Claude gets the
+verdict and the install command, installs the package, asking you as your permission settings say,
+and runs the command again.
 
-Claude Code:
+```bash
+pipx install pkgpls
+claude plugin marketplace add lucas-gonzales-dev/pkgpls
+claude plugin install pkgpls@pkgpls
+```
+
+Or inside Claude Code: `/plugin install pkgpls --marketplace lucas-gonzales-dev/pkgpls`.
+
+What Claude reads after `./MyApp.AppImage` fails on Ubuntu 24.04:
+
+```text
+pkgpls read this command's output: libfuse.so.2 is missing.
+On ubuntu:24.04: libfuse.so.2 is in libfuse2t64.
+Where the package manager would take them from:
+- libfuse2t64 official 2.9.9-8.1build1 from http://archive.ubuntu.com/ubuntu noble/universe (Ubuntu archive, signatures checked by apt)
+They come from the distribution's own signed repositories. Install them with:
+sudo apt-get install -y --no-remove --no-install-recommends libfuse2t64
+and then run the command that failed again.
+```
+
+Only packages from the distribution's own signed repositories get an install command. For one from
+a PPA, a COPR or another added repository, or from a repository whose signatures are off, Claude is
+told to ask you first. The hook installs nothing itself, needs no root, and adds about 0.08 s to a
+command whose output is not such an error. Output from `docker run`, `ssh` and the like gets no
+command for this machine.
+
+Other agents get the same through MCP. `pkgpls mcp` is a
+[Model Context Protocol](https://modelcontextprotocol.io) server with four tools: `find_package`,
+`verify_packages`, `scan_files` and `where_runs`. Its instructions tell the agent to call
+`find_package` itself when a command fails, to install only official packages, and to ask before
+any other. The tools only read: installing stays with the agent and you.
+
+Claude Code without the plugin:
 
 ```bash
 claude mcp add pkgpls -- pkgpls mcp
@@ -342,8 +376,10 @@ in your `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
 When a shared library, a C header, a pkg-config module or a GLIBC version is missing, do not guess
-the package. Pipe the error or the build log to `pkgpls find - --format json`. Before you write
-the system packages of a Dockerfile, run
+the package and do not ask me to paste the error. Pipe the output to
+`pkgpls find - --format json`, then run `pkgpls verify <packages> --format json`. Install the
+packages it calls official, run the command again, and ask me before installing any other. Before
+you write the system packages of a Dockerfile, run
 `pkgpls scan <virtualenv or binary> --distro <base image> --format json`.
 ```
 
@@ -416,8 +452,9 @@ It was compared with the systems themselves:
 
 ### What it does to your machine
 
-Nothing. It opens files for reading and prints a report. It writes no files, opens no network
-connection and never runs your binaries.
+Nothing. It opens files for reading and prints a report. It writes no files and never runs your
+binaries. `verify` asks the package manager where a package would come from, with its own query
+commands, without root; dnf and zypper may refresh their metadata to answer.
 
 The commands it prints are careful too. For the machine you are on they leave out `-y`, so that you
 see the plan first. For a distro you name, apt gets `--no-remove`, so that it stops instead of

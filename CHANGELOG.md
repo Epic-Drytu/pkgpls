@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.5.0
+
+- A Claude Code plugin. After each shell command, its hook reads the output; when the command
+  failed for a missing library, header or module, it names the package for this machine's
+  release, checks where the package manager would take it from, and gives Claude the install
+  command. Nobody has to paste the error. Normal output costs about 0.08 s.
+- `pkgpls verify` and the MCP tool `verify_packages` tell, for each package, which repository
+  this machine would install it from and whether that repository's signatures are checked:
+  official, third-party, unsigned or not found. They read apt, dnf (4 and 5), apk, pacman,
+  zypper and xbps, without root and without changing anything.
+- The MCP server tells agents to call `find_package` themselves when a command fails, to install
+  only official packages and to ask the user before any other.
 ## 0.4.0
 
 - Renamed from sysneeds to pkgpls: the package, the command, the module and the repository.

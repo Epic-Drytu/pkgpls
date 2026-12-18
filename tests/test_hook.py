@@ -1,0 +1,184 @@
+"""`pkgpls hook`: Claude Code hands it each shell result; it speaks up when a package is missing."""
+
+import io
+import json
+
+import pytest
+from mapbuilder import write_map
+
+from pkgpls import cli, distro, hook
+from pkgpls.verify import Check
+
+FUSE_ERROR = (
+    "Exit code 127\n./MyApp.AppImage: error while loading shared libraries: libfuse.so.2:"
+    " cannot open shared object file: No such file or directory"
+)
+
+
+@pytest.fixture(autouse=True)
+def fake_system(tmp_path_factory, monkeypatch):
+    data = tmp_path_factory.mktemp("data")
+    write_map(data / "ubuntu-24.04.txt.gz", {"libfuse.so.2": "libfuse2t64", "libGL.so.1": "libgl1"})
+    monkeypatch.setattr(distro, "DATA", data)
+    monkeypatch.setattr(hook, "host_distro_id", lambda: "ubuntu:24.04")
+    monkeypatch.setattr(hook, "is_root", lambda: False)
+    checked = []
+
+    def fake_verify(packages):
+        checked.append(list(packages))
+        return [
+            Check(
+                p,
+                "official",
+                "2.9.9-8.1build1",
+                "http://archive.ubuntu.com/ubuntu noble/universe",
+                "Ubuntu archive, signatures checked by apt",
+            )
+            for p in packages
+        ]
+
+    monkeypatch.setattr(hook, "verify", fake_verify)
+    return checked
+
+
+def call(payload, capsys):
+    stdin = payload if isinstance(payload, str) else json.dumps(payload)
+    code = hook.main(io.StringIO(stdin))
+    out = capsys.readouterr().out
+    return code, (json.loads(out) if out else None)
+
+
+def failure(error, command="./MyApp.AppImage"):
+    return {
+        "hook_event_name": "PostToolUseFailure",
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+        "error": error,
+    }
+
+
+def test_a_failed_command_gets_the_package_checked_and_the_command(capsys):
+    code, out = call(failure(FUSE_ERROR), capsys)
+    assert code == 0
+    assert out["hookSpecificOutput"]["hookEventName"] == "PostToolUseFailure"
+    context = out["hookSpecificOutput"]["additionalContext"]
+    assert "libfuse.so.2" in context and "libfuse2t64" in context
+    assert "official" in context and "http://archive.ubuntu.com/ubuntu noble/universe" in context
+    assert "sudo apt-get install -y --no-remove --no-install-recommends libfuse2t64" in context
+    assert "run the command that failed again" in context
+
+
+def test_output_piped_through_tail_still_counts(capsys):
+    """`cmd 2>&1 | tail` exits 0, so the error arrives with PostToolUse."""
+    payload = {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": "python app.py 2>&1 | tail -5"},
+        "tool_response": {
+            "stdout": "OSError: libGL.so.1: cannot open shared object file",
+            "stderr": "",
+        },
+    }
+    _, out = call(payload, capsys)
+    assert "libgl1" in out["hookSpecificOutput"]["additionalContext"]
+    assert out["hookSpecificOutput"]["hookEventName"] == "PostToolUse"
+
+
+def test_root_needs_no_sudo(monkeypatch, capsys):
+    monkeypatch.setattr(hook, "is_root", lambda: True)
+    context = call(failure(FUSE_ERROR), capsys)[1]["hookSpecificOutput"]["additionalContext"]
+    assert "\napt-get install -y" in context and "sudo" not in context
+
+
+def test_a_package_not_from_the_distribution_is_not_to_be_installed_unasked(monkeypatch, capsys):
+    monkeypatch.setattr(
+        hook,
+        "verify",
+        lambda packages: [
+            Check(p, "third-party", "1", "https://ppa.example/x", "LP-PPA-x") for p in packages
+        ],
+    )
+    context = call(failure(FUSE_ERROR), capsys)[1]["hookSpecificOutput"]["additionalContext"]
+    assert "third-party" in context
+    assert "Do not install" in context and "ask the user" in context
+    assert "sudo apt-get install" not in context
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        failure("Exit code 1\nAssertionError: 2 != 3"),
+        failure("Exit code 1\nfatal error: myproject/config.h: No such file or directory"),
+        {**failure(FUSE_ERROR), "tool_name": "Edit"},
+        {**failure(FUSE_ERROR), "is_interrupt": True},
+        "not json",
+        "[1, 2]",
+        "",
+        {"hook_event_name": "PostToolUse", "tool_name": "Bash", "tool_response": 7},
+        # Names in output that is not an error: a listing, a log of probes that were fine.
+        {
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Bash",
+            "tool_input": {"command": "ls /usr/lib"},
+            "tool_response": {"stdout": "libGL.so.1\nlibfuse.so.2\n", "stderr": ""},
+        },
+        {
+            "hook_event_name": "PostToolUse",
+            "tool_name": "Bash",
+            "tool_input": {"command": "./configure"},
+            "tool_response": {"stdout": "checking for fuse.h... no\nconfigure: done", "stderr": ""},
+        },
+    ],
+)
+def test_stays_quiet_otherwise(payload, capsys, fake_system):
+    assert call(payload, capsys) == (0, None)
+    assert fake_system == []
+
+
+def test_in_a_container_it_does_not_answer_for_this_machine(capsys, fake_system):
+    _, out = call(failure(FUSE_ERROR, command="docker run --rm app ./MyApp.AppImage"), capsys)
+    context = out["hookSpecificOutput"]["additionalContext"]
+    assert "libfuse.so.2" in context and "find_package" in context
+    assert "sudo" not in context
+    assert fake_system == []
+
+
+def test_an_unsupported_machine_is_sent_to_find_package(monkeypatch, capsys, fake_system):
+    monkeypatch.setattr(hook, "host_distro_id", lambda: None)
+    context = call(failure(FUSE_ERROR), capsys)[1]["hookSpecificOutput"]["additionalContext"]
+    assert "find_package" in context and "sudo" not in context
+
+
+def test_never_fails_the_agent(monkeypatch, capsys):
+    def broken(_):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(hook, "verify", broken)
+    assert call(failure(FUSE_ERROR), capsys)[0] == 0
+
+
+def test_context_stays_under_claude_codes_limit(capsys):
+    log = "\n".join(
+        f"error while loading shared libraries: libfuse.so.{i}: cannot open" for i in range(4000)
+    )
+    _, out = call(failure(FUSE_ERROR + "\n" + log), capsys)
+    assert len(out["hookSpecificOutput"]["additionalContext"]) <= hook.MAX_CONTEXT
+
+
+def test_cli_runs_the_hook(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", io.StringIO(json.dumps(failure(FUSE_ERROR))))
+    assert cli.main(["hook"]) == 0
+    assert "libfuse2t64" in capsys.readouterr().out
+
+
+def test_every_error_the_reader_knows_passes_the_quick_look():
+    """The hook looks for these words before it loads anything, so none may be missed."""
+    from pkgpls import survey
+
+    for pattern, _ in survey._ERRORS:
+        assert any(sign in pattern.pattern.replace("\\", "") for sign in hook.SIGNS), pattern
+
+
+def test_quick_look_skips_ordinary_output():
+    assert not hook.might_be_missing("total 8\n-rw-r--r-- 1 lucas lucas 12 README.md\n")
+    assert hook.might_be_missing(FUSE_ERROR)

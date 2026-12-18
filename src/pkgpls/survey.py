@@ -144,6 +144,20 @@ def names_in(text: str) -> list[str]:
     A header is written openssl/ssl.h, a module cairo.pc, a library to link with -lz and a
     CMake package cmake:ZLIB.
     """
+    found = errors_in(text, probes=True) + [match[0] for match in _VERSION.finditer(text)]
+    if not found:
+        # A whole build log also names many files that are fine, so plain names are the last resort.
+        matches = _NAMES.finditer(text)
+        found = [m[0] for m in matches if not m["library"] or _is_library(m["library"])]
+    return list(dict.fromkeys(found))
+
+
+def errors_in(text: str, *, probes: bool) -> list[str]:
+    """What error messages in the text say is missing, without the plain names of names_in.
+
+    With `probes`, the headers a configure script looked for and did not find count when
+    nothing else does: right for a configure that failed, wrong for one that went on.
+    """
     found = [
         kind(name) if callable(kind) else kind.format(name)
         for error, kind in _ERRORS
@@ -151,13 +165,8 @@ def names_in(text: str) -> list[str]:
         if (name := next(group for group in match.groups() if group))
         and (not error.pattern.startswith(_LIBRARY_ERRORS) or _is_library(name))
     ]
-    found += [match[0] for match in _VERSION.finditer(text)]
-    if not found:
+    if not found and probes:
         found = [match[1] for match in _PROBE.finditer(text)]
-    if not found:
-        # A whole build log also names many files that are fine, so plain names are the last resort.
-        matches = _NAMES.finditer(text)
-        found = [m[0] for m in matches if not m["library"] or _is_library(m["library"])]
     return list(dict.fromkeys(found))
 
 

@@ -32,6 +32,7 @@ from .survey import (
     provider,
     survey,
 )
+from .verify import OFFICIAL, NoPackageManager, verify
 
 Needs = Mapping[str, list[Path]]
 
@@ -55,7 +56,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except BrokenPipeError:
         _discard_output()
         return 141  # and for SIGPIPE, as in `pkgpls ... | head`
-    except (UnknownDistro, OSError) as error:
+    except (UnknownDistro, NoPackageManager, OSError) as error:
         print(f"pkgpls: {error}", file=sys.stderr)
         _discard_output()
         return 2
@@ -539,11 +540,55 @@ def _parser() -> argparse.ArgumentParser:
         "check", parents=[common, formats], help="exit 1 if this system lacks something"
     )
     checker.set_defaults(run=_run)
+    verifier = commands.add_parser(
+        "verify",
+        help="tell where this system's package manager would take packages from, and if signed",
+    )
+    verifier.add_argument("packages", nargs="+", help="package names, as find prints them")
+    verifier.add_argument("--format", choices=("text", "json"), default="text")
+    verifier.set_defaults(run=_verify)
+    hooker = commands.add_parser(
+        "hook", help="read a Claude Code tool result on stdin and name what it is missing"
+    )
+    hooker.set_defaults(run=_hook)
     server = commands.add_parser(
         "mcp", help="serve the commands to coding agents over the Model Context Protocol"
     )
     server.set_defaults(run=_serve)
     return parser
+
+
+def _verify(args: argparse.Namespace) -> int:
+    checks = verify(args.packages)
+    safe = all(check.verdict == OFFICIAL for check in checks)
+    if args.format == "json":
+        report = {
+            "packages": [
+                {key: value for key, value in vars(check).items() if value} for check in checks
+            ],
+            "all_official": safe,
+        }
+        print(json.dumps(report, indent=2))
+        return 0 if safe else 1
+    width = max(len(check.package) for check in checks)
+    for check in checks:
+        where = " ".join(part for part in (check.version, check.source) if part)
+        print(f"{_safe(check.package):<{width}}  {check.verdict:<11}  {_safe(where)}".rstrip())
+        if check.detail:
+            print(f"{'':<{width}}  {check.detail}")
+    sys.stdout.flush()
+    if not safe:
+        print(
+            "\nOnly official packages come from the distribution's own signed repositories.",
+            file=sys.stderr,
+        )
+    return 0 if safe else 1
+
+
+def _hook(_: argparse.Namespace) -> int:
+    from .hook import main as run_hook
+
+    return run_hook(sys.stdin)
 
 
 def _serve(_: argparse.Namespace) -> int:

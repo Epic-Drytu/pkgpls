@@ -28,6 +28,7 @@ _UNSUPPORTED_VERSION = -32022
 # Limits on what a client can ask for, so that a runaway agent cannot tie the machine up.
 MAX_TEXT = 4 * 1024 * 1024  # a long build log
 MAX_PATHS = 256
+MAX_VERIFY = 64
 
 _DISTRO = {
     "type": "string",
@@ -65,6 +66,33 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["text"],
         },
         "annotations": _READ_ONLY,
+    },
+    {
+        "name": "verify_packages",
+        "title": "Where packages would be installed from",
+        "description": (
+            "Before installing packages on this machine, tell for each one which repository the "
+            "package manager would take it from and whether that repository's signatures are "
+            "checked: official (the distribution's own signed repositories), third-party (a "
+            "repository added here, signed with its own key), unsigned, or not found. Give it "
+            "the package names find_package returned. Install official packages; ask the user "
+            "before installing any other."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "packages": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "minItems": 1,
+                    "maxItems": MAX_VERIFY,
+                    "description": "Package names, such as libfuse2t64.",
+                }
+            },
+            "required": ["packages"],
+        },
+        # It asks the package manager, which may refresh its metadata from the network.
+        "annotations": {**_READ_ONLY, "openWorldHint": True},
     },
     {
         "name": "scan_files",
@@ -105,8 +133,15 @@ def _instructions() -> str:
     return (
         "pkgpls answers from the official package indexes of these Linux releases: "
         f"{', '.join(supported())}. Prefer it to guessing package names, which change between "
-        "releases and are renamed over time. Its tools only read: run the install command "
-        "yourself, with the user's consent."
+        "releases and are renamed over time.\n"
+        "When a command you ran fails because a shared library, a header, a pkg-config module "
+        "or a Python module is missing, do not ask the user to paste the error: call "
+        "find_package with the command's output yourself, with the distro of the system the "
+        "command ran on. Then call verify_packages with the packages for this machine. Install "
+        "the ones it calls official with the install command, then run the command that "
+        "failed again, and repeat until it passes. Never install a package that is not "
+        "official without asking the user. The tools only read: installing is your command, "
+        "under the user's permission settings."
     )
 
 
@@ -121,6 +156,17 @@ def _argv(name: str, arguments: Mapping[str, Any]) -> list[str]:
             raise ValueError(f"text is longer than {MAX_TEXT} characters: give the end of the log")
         # After --, text that starts with a dash is not taken for an option.
         return ["find", "--format", "json", *option, "--", text]
+    if name == "verify_packages":
+        packages = arguments.get("packages")
+        if (
+            not isinstance(packages, list)
+            or not packages
+            or not all(isinstance(p, str) for p in packages)
+        ):
+            raise ValueError("packages must be a list of package names")
+        if len(packages) > MAX_VERIFY:
+            raise ValueError(f"more than {MAX_VERIFY} packages")
+        return ["verify", "--format", "json", "--", *packages]
     paths = arguments.get("paths")
     if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
         raise ValueError("paths must be a list of files or directories")
