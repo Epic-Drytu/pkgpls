@@ -359,11 +359,11 @@ It was compared with the systems themselves:
   no development package that needs ncurses can be installed there.
 - **Playwright on Fedora 44 and 45**, where `playwright install-deps` does not work: its Node fails
   on `libatomic.so.1`, `find` names the package, then one `scan` of the downloaded browser names
-  24 packages, and Chromium opens a page. [The script](tests/e2e/playwright.sh) runs in Docker.
+  24 packages, and Chromium opens a page. [The script](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/tests/e2e/playwright.sh) runs in Docker.
 - **Python built from source on Debian 13, Fedora 44 and Alpine 3.25**, as pyenv and asdf build it:
   CPython 3.14.11's `configure` lacks 16 modules, one `find` of its output names the packages for
   14, and after a rebuild `ssl`, `sqlite3`, `lzma`, `ctypes`, `tkinter`, `readline` and the others
-  import. [The script](tests/e2e/python-source.sh) runs in Docker.
+  import. [The script](https://github.com/lucas-gonzales-dev/sysneeds/blob/main/tests/e2e/python-source.sh) runs in Docker.
 - **The header table** comes from Debian and leads to pkg-config modules, whose names are the same
   everywhere. Checked against every header that Arch Linux ships, the answer is right 98.8% of the
   times it gives one. Names that several packages share, such as `config.h`, get no answer at all.
