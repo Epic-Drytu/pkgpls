@@ -9,6 +9,8 @@
 
 **Paste the error, get the package. On 22 Linux releases at once, offline.**
 
+![pkgpls finding libfuse2t64 for an AppImage on Ubuntu 24.04, libGL.so.1 on every distro, and serving AI agents over MCP](https://raw.githubusercontent.com/lucas-gonzales-dev/pkgpls/main/assets/demo.gif)
+
 A missing shared library, C header, pkg-config module or GLIBC version: `pkgpls` names the
 package that each distro ships it in, and the command to install it.
 
