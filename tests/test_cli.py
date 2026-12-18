@@ -186,3 +186,46 @@ def test_scan_explains_gpu_libraries(tmp_path, capsys):
     assert "libnope.so.1" in unknown and "libcuda" not in unknown and "libcudnn" not in unknown
     _, out, _ = run(capsys, "where", tmp_path)
     assert "and the NVIDIA driver" in out
+
+
+@pytest.fixture
+def two_openssls():
+    write_map(distro.DATA / "debian-11.txt.gz", {"libssl.so.1.1": "libssl1.1"})
+    write_map(distro.DATA / "debian-13.txt.gz", {"libssl.so.3": "libssl3"})
+
+
+@pytest.mark.usefixtures("two_openssls")
+def test_find_explains_a_library_from_an_older_release(capsys):
+    code, out, _ = run(capsys, "find", "libssl.so.1.1", "--distro", "debian:13")
+    assert code == 1
+    assert "Not found" not in out
+    assert "debian:13, which has libssl.so.3 (libssl3)" in re.sub(r"\s+", " ", out)
+    assert "built for an older release" in re.sub(r"\s+", " ", out)
+    assert re.search(r"debian\s+11\s+libssl1\.1", out)
+
+
+@pytest.mark.usefixtures("two_openssls")
+def test_find_json_tells_where_else_a_library_is(capsys):
+    _, out, _ = run(capsys, "find", "libssl.so.1.1", "--distro", "debian:13", "--format", "json")
+    entry = json.loads(out)["libssl.so.1.1"]
+    assert entry["elsewhere"] == {"debian:11": "libssl1.1"}
+    assert entry["this_release_has"] == {"library": "libssl.so.3", "package": "libssl3"}
+
+
+@pytest.mark.usefixtures("two_openssls")
+def test_packages_format_says_why_on_stderr(capsys):
+    code, out, err = run(
+        capsys, "find", "libssl.so.1.1", "--distro", "debian:13", "--format", "packages"
+    )
+    assert (code, out) == (1, "")
+    assert "has libssl.so.3 (libssl3)" in err
+    assert "debian:11" in err
+
+
+@pytest.mark.usefixtures("two_openssls")
+def test_scan_explains_a_library_from_an_older_release(tmp_path, capsys):
+    write_elf(tmp_path / "app", ["libssl.so.1.1", "libc.so.6"])
+    _, out, _ = run(capsys, "scan", tmp_path, "--distro", "debian:13")
+    text = re.sub(r"\s+", " ", out)
+    assert "debian:13, which has libssl.so.3 (libssl3)" in text
+    assert "debian:11" in text

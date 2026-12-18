@@ -159,6 +159,24 @@ $ ./app.AppImage 2>&1 | sysneeds find - --distro ubuntu:24.04 --format packages
 libfuse2t64
 ```
 
+Some libraries are gone from newer releases. Then no package will do, and sysneeds says so instead
+of sending you to a search:
+
+```console
+$ sysneeds find libssl.so.1.1 --distro ubuntu:24.04
+libssl.so.1.1
+
+  Not in ubuntu:24.04, which has libssl.so.3 (libssl3t64): this was built for an older release.
+  Use a build made for ubuntu:24.04, or a release that ships it:
+
+  debian    11     libssl1.1
+  opensuse  15.6   libopenssl1_1
+  rhel      8      openssl-libs
+  rhel      9      compat-openssl11
+  ubuntu    20.04  libssl1.1
+  void             libssl1.1
+```
+
 ### `where`: will it run there?
 
 `version 'GLIBC_2.38' not found` cannot be fixed by installing something, so it is better to know

@@ -13,6 +13,9 @@
 - CUDA libraries such as `libcudnn.so.9` lead to NVIDIA's wheels on PyPI, one per CUDA release, read
   from the wheels themselves. Libraries of the NVIDIA driver, such as `libcuda.so.1`, are never
   matched to a distro package: sysneeds explains where they come from.
+- When a release lacks a library that others ship, such as `libssl.so.1.1` on Ubuntu 24.04,
+  `find` and `scan` say which version the release has, that the program was built for an older or
+  newer release, and which releases ship it, instead of "not found".
 - `scan` and `check` list libraries that Python code opens by name with `ctypes` or `cffi`, apart
   from the others, because they can be optional.
 - RHEL family: packages that are only in CRB or EPEL are marked, and the install command enables

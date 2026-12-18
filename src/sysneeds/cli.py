@@ -22,7 +22,15 @@ from .distro import (
     supported,
 )
 from .scan import ScanResult, find_missing, find_too_new, is_installed, scan
-from .survey import DRIVER_ADVICE, from_driver, names_in, pip_packages, provider, survey
+from .survey import (
+    DRIVER_ADVICE,
+    from_driver,
+    instead,
+    names_in,
+    pip_packages,
+    provider,
+    survey,
+)
 
 Needs = Mapping[str, list[Path]]
 
@@ -81,10 +89,12 @@ def _find(args: argparse.Namespace) -> int:
     answers = {
         name: {d.id: found for d in distros if (found := provider(name, d))} for name in names
     }
+    chosen = distros[0] if args.distro else None
+    elsewhere = {name: _elsewhere(name) for name, found in answers.items() if chosen and not found}
     if args.format == "json":
-        print(json.dumps(_answers_report(answers), indent=2))
+        print(json.dumps(_answers_report(answers, elsewhere, chosen), indent=2))
     else:
-        _print_answers(answers)
+        _print_answers(answers, elsewhere, chosen)
         _print_command_for(args.distro or host_distro_id(), names, unattended=bool(args.distro))
     answered = (found or pip_packages(n) or from_driver(n) for n, found in answers.items())
     return 0 if all(answered) else 1
@@ -103,13 +113,58 @@ def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
     repositories = sorted({package.partition("@")[2] for package in packages} - {""})
     if repositories:
         print(f"sysneeds: these need {' and '.join(repositories)} enabled", file=sys.stderr)
-    unknown = [_safe(name) for name, package in found.items() if not package]
-    if unknown:
-        print(f"sysneeds: not packaged by {distro.id}: {' '.join(unknown)}", file=sys.stderr)
+    unknown = [name for name, package in found.items() if not package]
+    _print_unknown(distro, unknown)
     return 1 if unknown else 0
 
 
-def _answers_report(answers: Mapping[str, Mapping[str, str]]) -> dict[str, object]:
+def _print_unknown(distro: Distro, unknown: Sequence[str]) -> None:
+    """On stderr, so that the packages on stdout can go straight to the package manager."""
+    if unknown:
+        names = " ".join(_safe(name) for name in unknown)
+        print(f"sysneeds: not packaged by {distro.id}: {names}", file=sys.stderr)
+    for name in unknown:
+        if note := _absent(name, distro, listing=True):
+            print(f"sysneeds: {_safe(name)}: {note}", file=sys.stderr)
+
+
+def _elsewhere(name: str) -> dict[str, str]:
+    """The other releases with it, release -> package."""
+    releases = (find_distro(release) for release in supported())
+    return {distro.id: found for distro in releases if (found := provider(name, distro))}
+
+
+def _absent(name: str, distro: Distro, *, listing: bool) -> str:
+    """Why a release lacks what others have, or "" if none have it.
+
+    Without `listing` the caller shows the other releases itself.
+    """
+    others = _elsewhere(name)
+    if not others or from_driver(name) or pip_packages(name):
+        return ""
+    family = name.partition("_")[0]
+    if name.startswith("GLIBC") and family not in distro.versions:
+        note = f"Not in {distro.id}, which uses {distro.libc}."
+    elif name.startswith("GLIBC"):
+        note = f"Not in {distro.id}, which has {family} {distro.versions[family]}."
+    elif other := instead(name, distro):
+        note = (
+            f"Not in {distro.id}, which has {other.library} ({other.package}): this was built"
+            f" for {other.built_for} release. Use a build made for {distro.id}, or a release"
+            " that ships it:"
+        )
+    else:
+        note = f"Not in {distro.id}. These releases ship it:"
+    if note.endswith(".") and listing:
+        note += " These releases have it:"
+    return f"{note} {', '.join(others)}." if listing else note
+
+
+def _answers_report(
+    answers: Mapping[str, Mapping[str, str]],
+    elsewhere: Mapping[str, Mapping[str, str]],
+    chosen: Distro | None,
+) -> dict[str, object]:
     report: dict[str, object] = {}
     for name, by_distro in answers.items():
         entry: dict[str, object] = {
@@ -126,13 +181,26 @@ def _answers_report(answers: Mapping[str, Mapping[str, str]]) -> dict[str, objec
             entry["pip"] = {"packages": pip, **single}
         if from_driver(name):
             entry["nvidia_driver"] = DRIVER_ADVICE
+        if others := elsewhere.get(name):
+            entry["elsewhere"] = {
+                release: found.partition("@")[0] for release, found in others.items()
+            }
+        if chosen and name in elsewhere and (other := instead(name, chosen)):
+            entry["this_release_has"] = {"library": other.library, "package": other.package}
         report[name] = entry
     return report
 
 
-def _print_answers(answers: Mapping[str, Mapping[str, str]]) -> None:
+def _print_answers(
+    answers: Mapping[str, Mapping[str, str]],
+    elsewhere: Mapping[str, Mapping[str, str]],
+    chosen: Distro | None,
+) -> None:
     for position, (name, found) in enumerate(answers.items()):
         print("\n" * bool(position) + _safe(name) + "\n")
+        if chosen and (note := _absent(name, chosen, listing=False)) and elsewhere.get(name):
+            print(textwrap.indent(textwrap.fill(note, 96), "  ") + "\n")
+            found = elsewhere[name]
         releases: dict[tuple[str, str], list[str]] = {}
         for distro, package in found.items():
             family, _, release = distro.partition(":")
@@ -261,9 +329,7 @@ def _run(args: argparse.Namespace) -> int:
         repositories = sorted({package.partition("@")[2] for package in packages} - {""})
         if repositories:
             print(f"sysneeds: these need {' and '.join(repositories)} enabled", file=sys.stderr)
-        unknown = [_safe(library) for library in needs if library not in distro.packages]
-        if unknown:
-            print(f"sysneeds: not packaged by {distro.id}: {' '.join(unknown)}", file=sys.stderr)
+        _print_unknown(distro, [library for library in needs if library not in distro.packages])
     else:
         _print_text(distro, result, needs, command, checking)
         if opened:
@@ -359,6 +425,9 @@ def _print_text(
         blank = "\n" if known or from_pip or driver else ""
         print(f"{blank}Not packaged by {distro.id}, install from the vendor or --ignore:\n")
         _print_table(unknown)
+        for _, library, _ in unknown:
+            if note := _absent(library, distro, listing=True):
+                print("\n" + textwrap.indent(textwrap.fill(f"{library}: {note}", 96), "  "))
 
     skipped = [
         (result.skipped_arch, "for another CPU"),

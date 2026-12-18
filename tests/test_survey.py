@@ -253,3 +253,20 @@ def test_gpu_libraries_lead_to_pypi_or_to_the_driver(capsys, tmp_path, monkeypat
     assert not survey.from_driver("libcudart.so.12")
     assert not survey.from_driver("libnvidia-egl-wayland.so.1")
     survey._pypi.cache_clear()
+
+
+@pytest.mark.parametrize(
+    ("library", "expected"),
+    [
+        ("libicu.so.72", ("libicu.so.76", "libicu76", "an older")),
+        ("libicu.so.80", ("libicu.so.76", "libicu76", "a newer")),
+        ("libicu.so.76", None),
+        ("libnope.so.1", None),
+        ("libicu.so.x1", None),
+        ("icu.pc", None),
+    ],
+)
+def test_instead_names_the_version_a_release_has(library, expected):
+    release = Distro("debian:13", {"libicu.so.76": "libicu76", "libicu.so.7a": "junk"})
+    found = survey.instead(library, release)
+    assert (found and (found.library, found.package, found.built_for)) == expected

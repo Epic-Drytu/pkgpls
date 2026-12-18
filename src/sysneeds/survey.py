@@ -147,6 +147,28 @@ def provider(name: str, distro: Distro) -> str | None:
     return distro.packages.get(f"pc:{module}")
 
 
+@dataclass(frozen=True)
+class Instead:
+    """The version of a library that a release ships, such as libssl.so.3 for libssl.so.1.1."""
+
+    library: str
+    package: str
+    built_for: str
+    """"an older" or "a newer" release than this one."""
+
+
+def instead(library: str, distro: Distro) -> Instead | None:
+    stem, dot, wanted = library.partition(".so.")
+    found = distro.library_named(stem[3:]) if dot and stem.startswith("lib") else None
+    if not found or found == library:
+        return None
+    try:
+        older = parse_version(wanted) < parse_version(found.partition(".so.")[2])
+    except ValueError:
+        return None
+    return Instead(found, distro.packages[found], "an older" if older else "a newer")
+
+
 def pip_packages(library: str) -> list[str]:
     """PyPI projects that ship this library, such as nvidia-cudnn-cu12, one per CUDA release."""
     packages = _pypi().get(library)
