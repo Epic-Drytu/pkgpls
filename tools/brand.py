@@ -53,18 +53,21 @@ def svg(
     )
 
 
+ERROR = "#E06C5A"
+
 # The social card: (x, y, font size, color, text)
 CARD_TEXT = [
-    (80, 300, 34, PAPER, "Package, please."),
-    (80, 346, 34, MUTED, f"{NAME}: {TAGLINE}."),
-    (80, 474, 24, ORANGE, "$"),
-    (108, 474, 24, PAPER, f"{NAME} find libGL.so.1"),
-    (108, 516, 24, MUTED, "debian"),
-    (268, 516, 24, PAPER, "libgl1"),
-    (108, 550, 24, MUTED, "fedora"),
-    (268, 550, 24, PAPER, "libglvnd-glx"),
-    (108, 584, 24, MUTED, "alpine"),
-    (268, 584, 24, PAPER, "mesa-gl"),
+    (80, 290, 34, PAPER, "Your AI agent stops guessing"),
+    (80, 336, 34, PAPER, "Linux packages."),
+    (80, 382, 24, MUTED, f"{NAME}: {TAGLINE}."),
+    (80, 470, 22, ORANGE, "$"),
+    (108, 470, 22, PAPER, "python3 app.py"),
+    (108, 502, 22, ERROR, "OSError: libfuse.so.2: cannot open shared object file"),
+    (108, 540, 22, ORANGE, NAME),
+    (208, 540, 22, MUTED, "libfuse2t64  official  signatures checked by apt"),
+    (80, 578, 22, ORANGE, "$"),
+    (108, 578, 22, PAPER, "sudo apt-get install -y ... libfuse2t64 && python3 app.py"),
+    (108, 610, 22, PAPER, "app works"),
 ]
 CARD_LOGO = (80, 92, 25)
 
