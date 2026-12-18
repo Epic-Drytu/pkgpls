@@ -29,9 +29,12 @@ or a malicious package name into the shipped maps or the printed commands.
 
 ## Checking a release
 
+Each GitHub release names the commit its PyPI files were built from. Build that commit and compare:
+
 ```bash
 pip download pkgpls==0.4.0 --no-deps -d from-pypi
-git clone https://github.com/lucas-gonzales-dev/pkgpls && cd pkgpls && git checkout v0.4.0
+git clone https://github.com/lucas-gonzales-dev/pkgpls && cd pkgpls
+git checkout 8c161fc  # the commit named in the release notes
 python -m build && sha256sum dist/*.whl ../from-pypi/*.whl
 ```
 
