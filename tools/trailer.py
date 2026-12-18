@@ -7,14 +7,15 @@ from __future__ import annotations
 
 import contextlib
 import io
+import textwrap
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont  # type: ignore[import-not-found]
 
 from brand import INK, MUTED, ORANGE, PAPER, cells
-from pkgpls import cli
+from pkgpls import cli, hook
 from pkgpls.banner import NAME, TAGLINE
-from pkgpls.mcp import TOOLS
+from pkgpls.verify import Check
 
 W, H, SIZE, LEADING, LEFT, TOP = 1200, 675, 22, 31, 48, 56
 FONT = ImageFont.truetype("DejaVuSansMono.ttf", SIZE)
@@ -78,59 +79,91 @@ class Film:
             fill=PAPER,
             font=ImageFont.truetype("DejaVuSansMono.ttf", 34),
         )
-        draw.text((160, 480), f"{NAME}: {TAGLINE}.", fill=MUTED, font=FONT)
+        draw.text((160, 480), "Your AI agent stops guessing Linux packages.", fill=PAPER, font=FONT)
+        draw.text((160, 520), f"{NAME}: {TAGLINE}.", fill=MUTED, font=FONT)
         self.frames.append(image)
         self.durations.append(ms)
 
 
+# Verdicts as `pkgpls verify` gave them in clean images of Ubuntu 24.04 and of a Debian 13 whose
+# repository had its signature checks turned off (trusted=yes).
+OFFICIAL = Check(
+    "libfuse2t64",
+    "official",
+    "2.9.9-8.1build1",
+    "http://archive.ubuntu.com/ubuntu noble/universe",
+    "Ubuntu archive, signatures checked by apt",
+)
+UNSIGNED = Check(
+    "libfuse2t64",
+    "unsigned",
+    "2.9.9-9",
+    "http://ftp.debian.org/debian trixie/main",
+    "apt does not check this repository's signatures",
+)
+FAILURE = "OSError: libfuse.so.2: cannot open shared object file: No such file or directory"
+
+
+def told(release: str, check: Check) -> list[str]:
+    """What the hook hands the agent after the failure, wrapped for the screen."""
+    hook.host_distro_id = lambda: release
+    hook.is_root = lambda: False
+    hook.verify = lambda packages: [check]
+    payload = {"tool_name": "Bash", "hook_event_name": "PostToolUseFailure", "error": FAILURE}
+    answer = hook._answer(payload)
+    if answer is None:
+        raise SystemExit("the hook said nothing")
+    text = answer["hookSpecificOutput"]["additionalContext"]
+    return [
+        wrapped
+        for line in text.split("\n")
+        for wrapped in textwrap.wrap(line, 84, subsequent_indent="  ") or [""]
+    ]
+
+
 def main() -> None:
     film = Film()
-    film.logo(2200)
+    film.logo(2600)
 
-    error = "error while loading shared libraries: libfuse.so.2: cannot open shared object file"
-    lines: list[Line] = film.type([], "./MyApp.AppImage", "1. Your app does not start.")
+    caption = "1. Your AI agent runs your app. It fails."
+    lines: list[Line] = film.type([], "python3 app.py", caption)
+    lines = film.show(lines, [FAILURE], "#E06C5A", caption, 1800)
+    caption = "2. pkgpls reads the error itself. Nobody pastes anything."
+    lines = film.show(lines, ["", "pkgpls hook -> agent:"], ORANGE, caption, 700)
+    film.show(lines, told("ubuntu:24.04", OFFICIAL), MUTED, caption, 6500)
+
+    caption = "3. Official, signed source: the agent installs and runs it again."
+    lines = film.type(
+        [], "sudo apt-get install -y --no-remove --no-install-recommends libfuse2t64", caption
+    )
     lines = film.show(
+        lines, ["Setting up libfuse2t64:amd64 (2.9.9-8.1build1) ..."], MUTED, caption, 900
+    )
+    lines = film.type(lines, "python3 app.py", caption)
+    film.show(lines, ["app works"], PAPER, caption, 3200)
+
+    caption = "4. Signatures off or a third-party repo? It asks you first."
+    lines = film.show([], ["pkgpls hook -> agent:"], ORANGE, caption, 500)
+    film.show(lines, told("debian:13", UNSIGNED), MUTED, caption, 5000)
+
+    caption = "5. Or ask it yourself: every distro at once, offline."
+    lines = film.type([], "pkgpls find libGL.so.1", caption)
+    film.show(lines, run("find", "libGL.so.1")[:14], PAPER, caption, 4200)
+
+    caption = "github.com/lucas-gonzales-dev/pkgpls"
+    lines = film.type([], "pipx install pkgpls", caption)
+    lines = film.type(lines, "claude plugin marketplace add lucas-gonzales-dev/pkgpls", caption)
+    lines = film.type(lines, "claude plugin install pkgpls@pkgpls", caption)
+    film.show(
         lines,
         [
-            "./MyApp.AppImage: error while loading shared libraries:",
-            "  libfuse.so.2: cannot open shared object file",
+            "",
+            "Other agents: pkgpls mcp, in the official MCP Registry.",
+            "Try it on your worst error. Tell me what it got wrong.",
         ],
-        "#E06C5A",
-        "1. Your app does not start.",
-        1800,
-    )
-    lines = film.type(
-        lines, f'pkgpls find "{error[:40]}..." --distro ubuntu:24.04', "2. Paste the error."
-    )
-    answer = run("find", error, "--distro", "ubuntu:24.04")
-    lines = film.show(
-        lines, answer, PAPER, "Not libfuse2: on Ubuntu 24.04 it is libfuse2t64.", 4200
-    )
-
-    lines = film.type([], "pkgpls find libGL.so.1", "3. Every distro at once, offline.")
-    film.show(
-        lines, run("find", "libGL.so.1")[:14], PAPER, "3. Every distro at once, offline.", 4200
-    )
-
-    lines = film.type(
-        [], "claude mcp add pkgpls -- pkgpls mcp", "4. Your AI agent asks instead of guessing."
-    )
-    offered = [f"  {tool['name']:<14}{tool['description'][:62]}..." for tool in TOOLS]
-    film.show(
-        lines,
-        ["", "Your agent now has these read-only tools:", *offered],
-        MUTED,
-        "4. Your AI agent asks instead of guessing.",
-        4200,
-    )
-
-    lines = film.type([], "pipx install pkgpls", "github.com/lucas-gonzales-dev/pkgpls")
-    film.show(
-        lines,
-        ["", "Try it on your worst error. Tell me what it got wrong."],
         ORANGE,
-        "github.com/lucas-gonzales-dev/pkgpls",
-        4000,
+        caption,
+        4500,
     )
 
     sample = Image.new("RGB", (W, H * 3))

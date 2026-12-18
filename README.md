@@ -7,11 +7,59 @@
 
 *pkgpls: therapy for your shared trauma.*
 
-**Paste the error, get the package. On 22 Linux releases at once, offline.**
+**Your AI agent stops guessing Linux packages.** When a command fails for a missing library,
+header or module, the agent gets the real package for that distro, checked against the
+distribution's signed repositories, and installs it. Nobody pastes anything. By hand, paste the
+error and get the package on 22 Linux releases at once, offline.
 
 [![pkgpls MCP server on Glama](https://glama.ai/mcp/servers/lucas-gonzales-dev/pkgpls/badges/score.svg)](https://glama.ai/mcp/servers/lucas-gonzales-dev/pkgpls)
 
-![pkgpls finding libfuse2t64 for an AppImage on Ubuntu 24.04, libGL.so.1 on every distro, and serving AI agents over MCP](https://raw.githubusercontent.com/lucas-gonzales-dev/pkgpls/main/assets/demo.gif)
+![An agent's command fails for libfuse.so.2; pkgpls names libfuse2t64, checks it comes from Ubuntu's signed archive, the agent installs it and the app runs; a repository with signatures off makes it ask first](https://raw.githubusercontent.com/lucas-gonzales-dev/pkgpls/main/assets/demo.gif)
+
+## With an AI agent
+
+With the Claude Code plugin, nobody pastes an error. When a command Claude runs fails because a
+library, a header or a module is missing, the plugin's hook reads the output, names the package for
+this machine's release and checks where the package manager would take it from. Claude gets the
+verdict and the install command, installs the package, asking you as your permission settings say,
+and runs the command again.
+
+```bash
+pipx install pkgpls
+claude plugin marketplace add lucas-gonzales-dev/pkgpls
+claude plugin install pkgpls@pkgpls
+```
+
+Or inside Claude Code: `/plugin install pkgpls --marketplace lucas-gonzales-dev/pkgpls`.
+
+What Claude reads after `./MyApp.AppImage` fails on Ubuntu 24.04:
+
+```text
+pkgpls read this command's output: libfuse.so.2 is missing.
+On ubuntu:24.04: libfuse.so.2 is in libfuse2t64.
+Where the package manager would take them from:
+- libfuse2t64 official 2.9.9-8.1build1 from http://archive.ubuntu.com/ubuntu noble/universe (Ubuntu archive, signatures checked by apt)
+They come from the distribution's own signed repositories. Install them with:
+sudo apt-get install -y --no-remove --no-install-recommends libfuse2t64
+and then run the command that failed again.
+If sudo asks for a password, which you cannot type, show the user this install line, ask them to run it in a terminal, and run the failing command again once they have.
+```
+
+Only packages from the distribution's own signed repositories get an install command. For one from
+a PPA, a COPR or another added repository, or from a repository whose signatures are off, Claude is
+told to ask you first. Where `sudo` asks for a password, Claude cannot type it: it shows you the
+line to run, then tries again. As root, in a container or a dev container, the loop needs no one.
+The hook installs nothing itself, needs no root, and adds about 0.08 s to a
+command whose output is not such an error. Output from `docker run`, `ssh` and the like gets no
+command for this machine.
+
+The whole loop, from the failure to the program running, was tested in clean images of Ubuntu
+24.04, Debian 13, Fedora 45, AlmaLinux 9, Alpine 3.25, Arch, openSUSE Tumbleweed and Void.
+
+Cursor, Codex, Gemini CLI, VS Code and Claude Desktop use the MCP server: see
+[Coding agents](#coding-agents).
+
+## By hand
 
 A missing shared library, C header, pkg-config module or GLIBC version: `pkgpls` names the
 package that each distro ships it in, and the command to install it.
@@ -55,7 +103,7 @@ pipx install pkgpls
 ```
 
 Python 3.10 or newer, no dependencies, about 3 MB. It works offline, because the package maps ship
-with it.
+with it. For Claude Code, add the plugin too: see [With an AI agent](#with-an-ai-agent).
 
 ## Why
 
@@ -303,41 +351,7 @@ The report also goes to the job summary:
 
 ### Coding agents
 
-With the Claude Code plugin, nobody pastes an error. When a command Claude runs fails because a
-library, a header or a module is missing, the plugin's hook reads the output, names the package for
-this machine's release and checks where the package manager would take it from. Claude gets the
-verdict and the install command, installs the package, asking you as your permission settings say,
-and runs the command again.
-
-```bash
-pipx install pkgpls
-claude plugin marketplace add lucas-gonzales-dev/pkgpls
-claude plugin install pkgpls@pkgpls
-```
-
-Or inside Claude Code: `/plugin install pkgpls --marketplace lucas-gonzales-dev/pkgpls`.
-
-What Claude reads after `./MyApp.AppImage` fails on Ubuntu 24.04:
-
-```text
-pkgpls read this command's output: libfuse.so.2 is missing.
-On ubuntu:24.04: libfuse.so.2 is in libfuse2t64.
-Where the package manager would take them from:
-- libfuse2t64 official 2.9.9-8.1build1 from http://archive.ubuntu.com/ubuntu noble/universe (Ubuntu archive, signatures checked by apt)
-They come from the distribution's own signed repositories. Install them with:
-sudo apt-get install -y --no-remove --no-install-recommends libfuse2t64
-and then run the command that failed again.
-```
-
-Only packages from the distribution's own signed repositories get an install command. For one from
-a PPA, a COPR or another added repository, or from a repository whose signatures are off, Claude is
-told to ask you first. Where `sudo` asks for a password, Claude cannot type it: it shows you the
-line to run, then tries again. As root, in a container or a dev container, the loop needs no one.
-The hook installs nothing itself, needs no root, and adds about 0.08 s to a
-command whose output is not such an error. Output from `docker run`, `ssh` and the like gets no
-command for this machine.
-
-Other agents get the same through MCP. `pkgpls mcp` is a
+Agents other than Claude Code get the same through MCP (the Claude Code plugin includes it). `pkgpls mcp` is a
 [Model Context Protocol](https://modelcontextprotocol.io) server with four tools: `find_package`,
 `verify_packages`, `scan_files` and `where_runs`. Its instructions tell the agent to call
 `find_package` itself when a command fails, to install only official packages, and to ask before
