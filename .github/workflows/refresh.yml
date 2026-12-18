@@ -14,16 +14,16 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python tools/build_index.py
+      - run: PYTHONPATH=src python tools/build_index.py
       - name: Open a pull request if anything changed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git diff --quiet -- src/sysneeds/data src/sysneeds/headers.txt.gz && exit 0
+          git diff --quiet -- src/sysneeds/data src/sysneeds/headers.txt.gz src/sysneeds/pypi.txt.gz && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -C refresh-package-maps
-          git commit -m "Refresh package maps" -- src/sysneeds/data src/sysneeds/headers.txt.gz
+          git commit -m "Refresh package maps" -- src/sysneeds/data src/sysneeds/headers.txt.gz src/sysneeds/pypi.txt.gz
           git push -f origin refresh-package-maps
           gh pr view refresh-package-maps --json state --jq .state | grep -q OPEN ||
             gh pr create --head refresh-package-maps --title "Refresh package maps" \

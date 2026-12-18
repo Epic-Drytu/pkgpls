@@ -5,11 +5,14 @@ from __future__ import annotations
 import argparse
 import gzip
 import io
+import json
 import lzma
 import plistlib
 import re
+import struct
 import subprocess
 import tarfile
+import urllib.error
 import urllib.request
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -20,9 +23,37 @@ from xml.etree import ElementTree
 
 import tomllib
 
+from sysneeds.survey import DRIVER_LIBRARY
+
 TOOLS = Path(__file__).parent
 DATA = TOOLS.parent / "src" / "sysneeds" / "data"
 MINIMUM_LIBRARIES = 1000
+# NVIDIA publishes the CUDA libraries on PyPI. CUDA 13 dropped the suffix from the names.
+PYPI = "https://pypi.org/pypi/{}/json"
+PYPI_MAP = DATA.parent / "pypi.txt.gz"
+NVIDIA_WHEELS = [
+    f"nvidia-{name}{suffix}"
+    for suffix in ("-cu11", "-cu12", "-cu13", "")
+    for name in (
+        "cuda-runtime",
+        "cublas",
+        "cudnn",
+        "cufft",
+        "curand",
+        "cusolver",
+        "cusparse",
+        "cusparselt",
+        "nccl",
+        "cuda-nvrtc",
+        "nvjitlink",
+        "cuda-cupti",
+        "nvtx",
+        "cufile",
+        "npp",
+        "nvjpeg",
+        "cuda-nvcc",
+    )
+]
 # Debian has the most packages with headers, and their pkg-config modules exist elsewhere too.
 HEADERS_INDEX = "https://deb.debian.org/debian/dists/trixie/main/Contents-{}.gz"
 
@@ -58,6 +89,7 @@ _CMAKE = re.compile(
 _LINK = re.compile(r"usr/lib/(?:x86_64-linux-gnu/)?lib([^/\s]+)\.so")
 # Header packages that every distro has, but that come without a pkg-config module.
 PSEUDO_MODULES = {"libc6-dev": "libc", "linux-libc-dev": "linux"}
+_WHEEL_LIBRARY = re.compile(r"\.so(?:\.\d+)*$")
 _DEV_SUFFIXES = ("-dev", "-devel", "-dbg", "-debug", "-static")
 
 
@@ -180,7 +212,7 @@ def build(
     """Overrides replace what the index says. Fallbacks only fill what it does not."""
     owners: dict[str, set[str]] = defaultdict(set)
     for library, package in pairs:
-        if not UNWANTED.fullmatch(package):
+        if not UNWANTED.fullmatch(package) and not DRIVER_LIBRARY.fullmatch(library):
             owners[library].add(package)
     index = {
         library: min(packages, key=lambda package: _rank(library, package))
@@ -319,10 +351,12 @@ def write(path: Path, versions: Mapping[str, str], names: Mapping[str, str]) -> 
     path.write_bytes(gzip.compress(text.encode(), compresslevel=9, mtime=0))
 
 
-def _download(url: str) -> bytes:
+def _download(url: str, byte_range: str | None = None) -> bytes:
     if not url.startswith("https://"):
         raise SystemExit(f"refusing insecure index URL: {url}")
-    with urllib.request.urlopen(url, timeout=120) as response:  # noqa: S310
+    headers = {"Range": f"bytes={byte_range}"} if byte_range else {}
+    request = urllib.request.Request(url, headers=headers)  # noqa: S310
+    with urllib.request.urlopen(request, timeout=120) as response:  # noqa: S310
         data: bytes = response.read()
     return data
 
@@ -378,6 +412,7 @@ def main() -> None:
     DATA.mkdir(exist_ok=True)
     if not wanted:
         write_headers()
+        write_pypi()
     for distro in distros:
         name: str = distro["id"]
         if wanted and name not in wanted:
@@ -392,6 +427,46 @@ def main() -> None:
         path = DATA / f"{name.replace(':', '-')}.txt.gz"
         write(path, versions, packages)
         print(f"{name}: {len(packages)} libraries, {versions}, {path.stat().st_size // 1024} KiB")
+
+
+def wheel_libraries(name: str) -> list[str]:
+    """Shared libraries in the newest x86-64 Linux wheel of a project, read from the zip index
+    alone: these wheels weigh up to gigabytes."""
+    try:
+        release = json.loads(_download(PYPI.format(name)))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return []
+        raise
+    wheels = [
+        file
+        for file in release["urls"]
+        if file["filename"].endswith("x86_64.whl") and "linux" in file["filename"]
+    ]
+    if not wheels:  # a placeholder that points to the new name
+        return []
+    url, size = wheels[0]["url"], wheels[0]["size"]
+    tail = _download(url, f"{max(size - 65536, 0)}-{size - 1}")
+    end = tail.rfind(b"PK\x05\x06")
+    length, offset = struct.unpack("<II", tail[end + 12 : end + 20])
+    directory = _download(url, f"{offset}-{offset + length - 1}")
+    names, position = [], 0
+    while directory[position : position + 4] == b"PK\x01\x02":
+        sizes = struct.unpack("<HHH", directory[position + 28 : position + 34])
+        names.append(directory[position + 46 : position + 46 + sizes[0]].decode())
+        position += 46 + sum(sizes)
+    return sorted({n.rpartition("/")[2] for n in names if _WHEEL_LIBRARY.search(n)})
+
+
+def write_pypi() -> None:
+    owners: dict[str, list[str]] = defaultdict(list)
+    for name in NVIDIA_WHEELS:
+        for library in wheel_libraries(name):
+            owners[library].append(name)
+    if len(owners) < 20:
+        raise SystemExit(f"pypi: only {len(owners)} libraries found, refusing to write")
+    write(PYPI_MAP, {}, {lib: " ".join(o) for lib, o in owners.items()})
+    print(f"pypi: {len(owners)} libraries")
 
 
 def write_headers() -> None:

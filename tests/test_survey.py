@@ -170,12 +170,12 @@ def test_where_tells_the_three_kinds_of_answer(tmp_path, capsys):
         "no     debian:12    needs GLIBC_2.38, has 2.36",
         "yes    debian:13    libgl1",
     ]
-    write_elf(tmp_path / "b", ["libcuda.so.1"])
+    write_elf(tmp_path / "b", ["libvendor.so.1"])
     cli.main(["where", str(tmp_path), "--format", "json"])
     debian = json.loads(capsys.readouterr().out)[2]
-    assert debian["runs"] is False and debian["not_packaged"] == ["libcuda.so.1"]
+    assert debian["runs"] is False and debian["not_packaged"] == ["libvendor.so.1"]
     cli.main(["where", str(tmp_path)])
-    assert "maybe  debian:13    not packaged: libcuda.so.1" in capsys.readouterr().out
+    assert "maybe  debian:13    not packaged: libvendor.so.1" in capsys.readouterr().out
 
 
 def test_where_fails_when_no_distro_can_run_it(tmp_path, capsys):
@@ -219,3 +219,26 @@ def test_hostile_logs_take_linear_time(text):
     start = time.perf_counter()
     names_in(text)
     assert time.perf_counter() - start < 1
+
+
+def test_gpu_libraries_lead_to_pypi_or_to_the_driver(capsys, tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        survey, "PYPI", write_map(tmp_path / "p.gz", {"libcudnn.so.9": "a-cu12 a-cu13"})
+    )
+    survey._pypi.cache_clear()
+    assert cli.main(["find", "libcudnn.so.9: cannot open shared object file"]) == 0
+    out = capsys.readouterr().out
+    assert "pip    a-cu12 or a-cu13" in out and out.endswith("\npip install a-cu13\n")
+    report = json.loads(
+        cli.main(["find", "libcudnn.so.9", "--format=json"]) or capsys.readouterr().out
+    )
+    assert report["libcudnn.so.9"]["pip"] == {
+        "packages": ["a-cu12", "a-cu13"],
+        "install": "pip install a-cu13",
+    }
+    for library in ("libcuda.so.1", "libnvidia-ml.so.1", "libGLX_nvidia.so.0"):
+        assert cli.main(["find", library]) == 0
+        assert "--gpus all" in capsys.readouterr().out
+    assert not survey.from_driver("libcudart.so.12")
+    assert not survey.from_driver("libnvidia-egl-wayland.so.1")
+    survey._pypi.cache_clear()

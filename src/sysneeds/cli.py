@@ -7,6 +7,7 @@ import io
 import json
 import os
 import sys
+import textwrap
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -21,7 +22,7 @@ from .distro import (
     supported,
 )
 from .scan import ScanResult, find_missing, find_too_new, is_installed, scan
-from .survey import names_in, provider, survey
+from .survey import DRIVER_ADVICE, from_driver, names_in, pip_packages, provider, survey
 
 Needs = Mapping[str, list[Path]]
 
@@ -79,7 +80,8 @@ def _find(args: argparse.Namespace) -> int:
     else:
         _print_answers(answers)
         _print_command_for(args.distro or host_distro_id(), names, unattended=bool(args.distro))
-    return 0 if all(answers.values()) else 1
+    answered = (found or pip_packages(n) or from_driver(n) for n, found in answers.items())
+    return 0 if all(answered) else 1
 
 
 def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
@@ -102,8 +104,9 @@ def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
 
 
 def _answers_report(answers: Mapping[str, Mapping[str, str]]) -> dict[str, object]:
-    return {
-        name: {
+    report: dict[str, object] = {}
+    for name, by_distro in answers.items():
+        entry: dict[str, object] = {
             distro: {"has": found.replace(" ", "_")}
             if name.startswith("GLIBC")
             else {
@@ -112,8 +115,12 @@ def _answers_report(answers: Mapping[str, Mapping[str, str]]) -> dict[str, objec
             }
             for distro, found in by_distro.items()
         }
-        for name, by_distro in answers.items()
-    }
+        if pip := pip_packages(name):
+            entry["pip"] = {"packages": pip, "install": f"pip install {pip[-1]}"}
+        if from_driver(name):
+            entry["nvidia_driver"] = DRIVER_ADVICE
+        report[name] = entry
+    return report
 
 
 def _print_answers(answers: Mapping[str, Mapping[str, str]]) -> None:
@@ -124,10 +131,14 @@ def _print_answers(answers: Mapping[str, Mapping[str, str]]) -> None:
             family, _, release = distro.partition(":")
             releases.setdefault((family, package), []).append(release)
         rows = [(family, " ".join(r), package) for (family, package), r in releases.items()]
+        if pip := pip_packages(name):
+            rows.append(("pip", "", " or ".join(pip)))
         widths = [max((len(row[column]) for row in rows), default=0) for column in (0, 1)]
         for family, versions, package in rows:
             print(f"  {family:<{widths[0]}}  {versions:<{widths[1]}}  {_with_repository(package)}")
-        if not rows:
+        if from_driver(name):
+            print(textwrap.indent(textwrap.fill(DRIVER_ADVICE, 96), "  "))
+        elif not rows:
             print("  Not found. It may belong to a project or a vendor, not to a distro.")
         elif name.startswith("GLIBC_"):
             print(
@@ -143,6 +154,14 @@ def _print_command_for(wanted: str | None, names: Sequence[str], *, unattended: 
         if packages:
             command = distro.install_command(packages, unattended=unattended)
             print(f"\nOn {distro.id}:\n\n{command}")
+    missing = [name for name in names if not (wanted and provider(name, find_distro(wanted)))]
+    # The newest CUDA release that has the library, which is what current frameworks use.
+    wheels = sorted({pip[-1] for name in missing if (pip := pip_packages(name))})
+    if wheels:
+        print(
+            "\nWith pip, for the CUDA release your framework uses:\n\n"
+            f"pip install {' '.join(wheels)}"
+        )
 
 
 def _where(args: argparse.Namespace) -> int:
@@ -159,6 +178,7 @@ def _where(args: argparse.Namespace) -> int:
                 "obstacle": verdict.obstacle,
                 "packages": verdict.packages,
                 "not_packaged": verdict.unpackaged,
+                "nvidia_driver": verdict.driver,
             }
             for verdict in verdicts
         ]
@@ -171,6 +191,8 @@ def _where(args: argparse.Namespace) -> int:
                 answer, detail = "no", verdict.obstacle
             elif verdict.unpackaged:
                 answer, detail = "maybe", f"not packaged: {_safe(' '.join(verdict.unpackaged))}"
+            if verdict.driver and not verdict.obstacle:
+                detail += ", and the NVIDIA driver"
             print(f"{answer:<5}  {verdict.distro.id:<{width}}  {detail}")
         if any(result.opened for result in results.values()):
             print("\nPython code there also opens libraries by name. `sysneeds scan` lists them.")
@@ -301,7 +323,11 @@ def _print_text(
 ) -> None:
     files = f"{result.scanned} native file{'s' * (result.scanned != 1)} scanned"
     known = [(distro.packages[lib], lib, needs[lib]) for lib in needs if lib in distro.packages]
+    driver = [("", lib, needs[lib]) for lib in needs if from_driver(lib)]
+    pip = {lib: pip_packages(lib) for lib in needs if lib not in distro.packages}
     unknown = [("", lib, needs[lib]) for lib in needs if lib not in distro.packages]
+    unknown = [row for row in unknown if not from_driver(row[1]) and not pip[row[1]]]
+    from_pip = [(" or ".join(pip[lib]), lib, needs[lib]) for lib in pip if pip[lib]]
     if not needs and not result.unreadable:
         answer = "Nothing is missing" if checking else "No system packages needed"
         print(f"{answer} on {distro.id} ({files}).")
@@ -310,8 +336,16 @@ def _print_text(
         print(f"{verb} on {distro.id} ({files}):\n")
         _print_table(sorted(known))
         print(f"\n{command}")
+    if from_pip:
+        print(("\n" if known else "") + f"Not packaged by {distro.id}, but on PyPI:\n")
+        _print_table(from_pip)
+        print(f"\npip install {' '.join(sorted({row[0].split()[-1] for row in from_pip}))}")
+    if driver:
+        print(("\n" if known or from_pip else "") + "From the NVIDIA driver:\n")
+        _print_table(driver)
+        print("\n" + textwrap.fill(DRIVER_ADVICE, 98))
     if unknown:
-        blank = "\n" if known else ""
+        blank = "\n" if known or from_pip or driver else ""
         print(f"{blank}Not packaged by {distro.id}, install from the vendor or --ignore:\n")
         _print_table(unknown)
 

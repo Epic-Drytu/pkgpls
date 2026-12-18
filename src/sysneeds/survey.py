@@ -53,6 +53,18 @@ _NAMES = re.compile(
 )
 
 
+# Libraries of the NVIDIA driver. They must match the kernel module, so no package can be named.
+DRIVER_LIBRARY = re.compile(
+    r"lib(?:cuda|nvcuvid|nvoptix|nvidia-(?!egl-)[\w.-]+|(?:GLX|EGL|GLESv2|GLESv1_CM|vdpau)_nvidia)"
+    r"\.so(?:\.[\d.]+)?"
+)
+DRIVER_ADVICE = (
+    "Comes with the NVIDIA driver, which must match the kernel's. On a machine, install the driver"
+    " for the GPU. In a container, run it with --gpus all and the NVIDIA Container Toolkit, which"
+    " brings the host's."
+)
+PYPI = Path(__file__).parent / "pypi.txt.gz"
+
 _LIBRARY_ERRORS = (f"({_LIBRARY})", f"Error loading shared library ({_DOTTED})")
 
 
@@ -63,6 +75,8 @@ class Verdict:
     unpackaged: list[str]
     obstacle: str | None = None
     """Why the files cannot run there, whatever is installed."""
+    driver: bool = False
+    """Some libraries come with the NVIDIA driver."""
 
 
 def names_in(text: str) -> list[str]:
@@ -106,12 +120,27 @@ def provider(name: str, distro: Distro) -> str | None:
     return distro.packages.get(f"pc:{module}")
 
 
+def pip_packages(library: str) -> list[str]:
+    """PyPI projects that ship this library, such as nvidia-cudnn-cu12, one per CUDA release."""
+    packages = _pypi().get(library)
+    return packages.split() if packages else []
+
+
+def from_driver(library: str) -> bool:
+    return DRIVER_LIBRARY.fullmatch(library) is not None
+
+
 def _module_of(name: str) -> str | None:
     """The pkg-config module with this header, from the entry for it or for its directory."""
     table = _headers()
     parts = name.split("/")
     entries = [name, *("/".join(parts[:end]) + "/" for end in range(len(parts) - 1, 0, -1))]
     return next((table[entry] for entry in entries if entry in table), None)
+
+
+@lru_cache(maxsize=1)
+def _pypi() -> Table:
+    return read_table(PYPI)[0]
 
 
 @lru_cache(maxsize=1)
@@ -131,6 +160,8 @@ def _judge(result: ScanResult, distro: Distro) -> Verdict:
         other = "musl" if distro.libc == "glibc" else "glibc"
         return Verdict(distro, [], [], f"built for {other}")
     needs = [library for library in result.needs if not distro.is_libc_package(library)]
+    driver = any(from_driver(library) for library in needs)
+    needs = [library for library in needs if not from_driver(library)]
     too_new = find_too_new(result.versions, distro.versions)
     obstacle = None
     if too_new:
@@ -142,4 +173,5 @@ def _judge(result: ScanResult, distro: Distro) -> Verdict:
         packages=sorted({package for lib in needs if (package := distro.package(lib))}),
         unpackaged=[library for library in needs if library not in distro.packages],
         obstacle=obstacle,
+        driver=driver,
     )
