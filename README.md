@@ -457,6 +457,14 @@ It was compared with the systems themselves:
 - **Playwright on Fedora 44 and 45**, where `playwright install-deps` does not work: its Node fails
   on `libatomic.so.1`, `find` names the package, then one `scan` of the downloaded browser names
   24 packages, and Chromium opens a page. [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/playwright.sh) runs in Docker.
+- **pip on Debian 13**: 15 PyPI packages built from source that need system libraries (psycopg2,
+  mysqlclient, pycairo, PyGObject, lxml, Pillow, pycurl, python-ldap, xmlsec...), installed as an
+  agent would: `pip install`, let `pkgpls` read the failure, install what it names, try again.
+  13 build, most on the second try. The first run gave 5: the other failures showed eight
+  wordings that Meson and setup.py scripts use, read now. pygraphviz lacks the `dot` program
+  ([#9](https://github.com/lucas-gonzales-dev/pkgpls/issues/9)); M2Crypto's log does not say what
+  is missing.
+  [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/pip-source.sh) runs in Docker.
 - **R packages on Debian 13**: 25 CRAN packages that need system libraries (xml2, curl, ragg,
   magick, units, gsl...), installed from source in a clean image as an agent would:
   install, let `pkgpls` read the failure, install what it names, try again. 23 build and load,

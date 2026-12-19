@@ -6,6 +6,10 @@
   (`Configuration failed because libudunits2.so was not found`), `pkg-config knows about X... no`
   and autoconf's `checking for f in -lX... no`. Measured on 25 CRAN packages in a clean Debian 13:
   23 build and load ([tests/e2e/r-packages.sh](tests/e2e/r-packages.sh)).
+- Reads the failures of Python packages built from source: Meson's two newer wordings
+  (`Dependency "cairo" not found (tried pkg-config)`, `is required but not found`), lxml, Pillow,
+  xmlsec, mysqlclient and pycurl. Measured with pip on 15 PyPI packages in a clean Debian 13:
+  13 build, up from 5 ([tests/e2e/pip-source.sh](tests/e2e/pip-source.sh)).
 - Any missing `*-config` program is read, and 91 of them lead to a package (gsl-config,
   gdal-config, geos-config, krb5-config, sdl2-config, mysql_config...), mapped from Debian's file
   index.
