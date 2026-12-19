@@ -17,6 +17,7 @@ _DOTTED = r"[\w+-]+(?:\.[\w+-]+)*"
 _LIBRARY = rf"(?<![\w.+-]){_DOTTED}"
 _HEADER = r"[\w./+-]+\.(?:h|hh|hpp|hxx)"
 _MODULE = r"[\w.+-]+"
+_CONFIG = r"[\w.+-]+?[-_]config"  # gsl-config, mysql_config
 _QUOTE = "[\"'`\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
 _VERSION = re.compile(r"(?<!\w)(GLIBC|GLIBCXX)_(\d+(?:\.\d+)+)")
 
@@ -55,6 +56,13 @@ def _python_module(name: str) -> str:
     return _PYTHON_MODULES[name.removeprefix("_")]
 
 
+def _r_missing(name: str) -> str:
+    """R packages name a pkg-config module (libxml-2.0) or the library file (libudunits2.so)."""
+    if _is_library(name):
+        return f"-l{name.removeprefix('lib').partition('.so')[0]}"
+    return f"{name}.pc"
+
+
 # How loaders, compilers, linkers and pkg-config say that something is missing.
 _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
     (re.compile(pattern), kind)
@@ -75,9 +83,11 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             r"\b(pg_config|curl-config|xml2-config|xslt-config)\b.{0,20}(?:not found|\.\.\. no)",
             "{}",
         ),
+        (rf"(?<![\w.+-])({_CONFIG}):? not found", "{}"),
         (rf"Could NOT find ({_MODULE})", "cmake:{}"),  # CMake find modules
         (rf"package configuration file provided by {_QUOTE}?\"?({_MODULE})", "cmake:{}"),
-        (rf"Configuration failed because ({_MODULE}) was not found", "{}.pc"),  # R packages
+        (rf"Configuration failed because ({_MODULE}) was not found", _r_missing),  # R packages
+        (rf"pkg-config knows about ({_MODULE})\.\.\. no", "{}.pc"),  # R and autoconf scripts
         (
             r"Could not find (?:directory of )?(OpenSSL) (?:installation|via pkg-config)",
             "openssl.pc",
@@ -104,6 +114,9 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
 # A configure script probes for many headers that it can do without, so a whole log names them
 # only when it names nothing else. Ruby's mkmf writes the same.
 _PROBE = re.compile(rf"checking for ({_HEADER})\.\.\. no")
+# AC_CHECK_LIB: checking for ut_read_xml in -ludunits2... no
+_CONFIG_PROBE = re.compile(rf"checking for ({_CONFIG})\.\.\. no")
+_LIBRARY_PROBE = re.compile(r"checking for \w+ in -l([\w+-]+(?:\.[\w+-]+)*?)\.\.\. no")
 # Anything else that looks like a name. After a slash it is the file that failed to load, not
 # the library it lacks.
 _NAMES = re.compile(
@@ -167,6 +180,8 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
     ]
     if not found and probes:
         found = [match[1] for match in _PROBE.finditer(text)]
+        found += [f"-l{match[1]}" for match in _LIBRARY_PROBE.finditer(text)]
+        found += [match[1] for match in _CONFIG_PROBE.finditer(text)]
     return list(dict.fromkeys(found))
 
 

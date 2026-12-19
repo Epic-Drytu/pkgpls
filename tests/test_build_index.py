@@ -213,6 +213,11 @@ usr/include/taken.h libdevel/nomodule-dev
 usr/include/glib-2.0/taken.h libdevel/libglib2.0-dev
 usr/lib/x86_64-linux-gnu/cmake/OpenSSL/OpenSSLConfig.cmake libdevel/libssl-dev
 usr/share/glib-2.0/cmake/glib-config.cmake libdevel/libglib2.0-dev
+usr/bin/gsl-config libdevel/libgsl-dev
+usr/lib/x86_64-linux-gnu/pkgconfig/gsl.pc libdevel/libgsl-dev
+usr/bin/mysql_config libdevel/libmariadb-dev
+usr/lib/x86_64-linux-gnu/pkgconfig/libmariadb.pc libdevel/libmariadb-dev
+usr/bin/gsl-histogram math/gsl-bin
 """
 
 
@@ -226,6 +231,13 @@ def test_headers_lead_to_the_module_of_their_only_owner():
     assert headers["sys/"] == "libc" and headers["z/"] == "zlib"
     # Names that say nothing about the package, or that belong to another one.
     assert "config.h" not in headers and "taken.h" not in headers
+
+
+def test_config_programs_lead_to_the_module_of_their_package():
+    # Build scripts call gsl-config or mysql_config to find the library
+    headers = bi.build_headers(CONTENTS.splitlines(), {})
+    assert headers["gsl-config"] == "gsl" and headers["mysql_config"] == "libmariadb"
+    assert "gsl-histogram" not in headers
 
 
 def test_graphics_driver_packages_are_never_suggested():

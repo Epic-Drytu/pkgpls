@@ -57,7 +57,15 @@ def distros(monkeypatch):
         ('ERROR: Dependency "cairo" not found, tried pkgconfig', ["cairo.pc"]),
         ("Error: pg_config executable not found.", ["pg_config"]),
         ("checking for pg_config... no", ["pg_config"]),
+        ("configure: error: gsl-config not found, is GSL installed?", ["gsl-config"]),
+        ("mysql_config: not found", ["mysql_config"]),
+        # A configure script probes for programs it can do without too
+        ("checking for gdal-config... no", ["gdal-config"]),
         ("Configuration failed because libxml-2.0 was not found. Try", ["libxml-2.0.pc"]),
+        # R packages also name the library file they could not link with
+        ("Configuration failed because libudunits2.so was not found. Try", ["-ludunits2"]),
+        ("checking for ut_read_xml in -ludunits2... no", ["-ludunits2"]),
+        ("checking whether pkg-config knows about libtiff-4... no", ["libtiff-4.pc"]),
         ("Could not find directory of OpenSSL installation, and this", ["openssl.pc"]),
         ("unfortunately `pkg-config`\n  could not be found. If", ["pkg-config"]),
         ("./configure: line 9: pkg-config: command not found", ["pkg-config"]),
@@ -314,3 +322,37 @@ def test_configure_probes_are_a_last_resort():
     )
     assert names_in(log) == ["lzma.h"]
     assert names_in("checking for bluetooth.h... no\n") == ["bluetooth.h"]
+    assert names_in("checking for gdal-config... no\nfatal error: zlib.h: No such file") == [
+        "zlib.h"
+    ]
+
+
+# Excerpts of real logs of install.packages() in a clean Debian 13 (R 4.5.0)
+UNITS_LOG = """\
+checking for XML_ParserCreate in -lexpat... no
+checking for udunits2.h... no
+checking for udunits2/udunits2.h... no
+checking for ut_read_xml in -ludunits2... no
+configure: error: in '/tmp/RtmpnScYxS/R.INSTALL1d87571c2f59/units':
+  Configuration failed because libudunits2.so was not found. Try installing:
+    * deb: libudunits2-dev (Debian, Ubuntu, ...)
+"""
+TIFF_LOG = """\
+checking for pkg-config... /usr/bin/pkg-config
+configure: Using libtiff directly doesn't work, falling back to pkg-config.
+configure: Note that you can provide correct PKG_LIBS to allow installation without pkg-config.
+checking whether pkg-config knows about libtiff-4... no
+configure: error: Install libtiff-dev or equivalent first (or set PKG_MODULE if non-standard)
+"""
+
+
+def test_reads_r_package_logs():
+    assert names_in(UNITS_LOG) == ["-ludunits2"]
+    assert names_in(TIFF_LOG) == ["libtiff-4.pc"]
+
+
+def test_a_header_leads_to_the_module_of_the_same_library():
+    # magick's log names both; they must not lead to two packages that conflict
+    from pkgpls.survey import _module_of
+
+    assert _module_of("Magick++.h") == "Magick++"

@@ -6,6 +6,9 @@
 "GL/gl.h" = "gl"
 "GL/glew.h" = "glew"
 "GL/glu.h" = "glu"
+# GraphicsMagick's compatibility package ships these too, and conflicts with ImageMagick's
+"Magick++.h" = "Magick++"
+"-lMagick++" = "Magick++"
 "Python.h" = "python3"
 "SDL.h" = "sdl2"
 "SDL2/SDL.h" = "sdl2"

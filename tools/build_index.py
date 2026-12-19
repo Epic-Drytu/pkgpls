@@ -87,6 +87,8 @@ _CMAKE = re.compile(
     r"([^/]+?)(?:-config|Config)\.cmake"
 )
 _LINK = re.compile(r"usr/lib/(?:x86_64-linux-gnu/)?lib([^/\s]+)\.so")
+# Programs that build scripts call to find a library: gsl-config, mysql_config
+_CONFIG = re.compile(r"usr/bin/([\w.+-]+[-_]config)")
 # Header packages that every distro has, but that come without a pkg-config module.
 PSEUDO_MODULES = {"libc6-dev": "libc", "linux-libc-dev": "linux"}
 _WHEEL_LIBRARY = re.compile(r"\.so(?:\.\d+)*$")
@@ -244,6 +246,8 @@ def build_headers(contents: Iterable[str], overrides: Mapping[str, str]) -> dict
             headers[package].add(f"-l{match[1]}" if match.re is _LINK else match[1])
         elif match := _CMAKE.fullmatch(path):
             headers[package].add(f"cmake:{match[1].lower()}")
+        elif match := _CONFIG.fullmatch(path):
+            headers[package].add(match[1])
 
     # Headers are often included relative to a directory below /usr/include, as with
     # <glib.h> from glib-2.0/glib.h. Those names only count when nothing has them directly.
