@@ -457,6 +457,14 @@ It was compared with the systems themselves:
 - **Playwright on Fedora 44 and 45**, where `playwright install-deps` does not work: its Node fails
   on `libatomic.so.1`, `find` names the package, then one `scan` of the downloaded browser names
   24 packages, and Chromium opens a page. [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/playwright.sh) runs in Docker.
+- **R packages on Debian 13**: 25 CRAN packages that need system libraries (xml2, curl, ragg,
+  magick, units, gsl...), installed from source in a clean image as an agent would:
+  install, let `pkgpls` read the failure, install what it names, try again. 23 build and load,
+  almost all on the second try. The other two lack a program, not a library (`protoc`, `h5cc`):
+  [#9](https://github.com/lucas-gonzales-dev/pkgpls/issues/9). Posit's
+  [system requirements](https://packagemanager.posit.co) answer all 25 before the first try, but
+  only for R and only by package name; `pkgpls` reads the error, on 22 releases, offline.
+  [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/r-packages.sh) runs in Docker.
 - **Python built from source on Debian 13, Fedora 44 and Alpine 3.25**, as pyenv and asdf build it:
   CPython 3.14.11's `configure` lacks 16 modules, one `find` of its output names the packages for
   14, and after a rebuild `ssl`, `sqlite3`, `lzma`, `ctypes`, `tkinter`, `readline` and the others

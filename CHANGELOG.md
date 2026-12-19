@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Reads the failures of R packages built from source: a missing library file
+  (`Configuration failed because libudunits2.so was not found`), `pkg-config knows about X... no`
+  and autoconf's `checking for f in -lX... no`. Measured on 25 CRAN packages in a clean Debian 13:
+  23 build and load ([tests/e2e/r-packages.sh](tests/e2e/r-packages.sh)).
+- Any missing `*-config` program is read, and 91 of them lead to a package (gsl-config,
+  gdal-config, geos-config, krb5-config, sdl2-config, mysql_config...), mapped from Debian's file
+  index.
+- A log that names both `Magick++.h` and the `Magick++` module gives one package, not two that
+  conflict.
+
 ## 0.5.0
 
 - A Claude Code plugin. After each shell command, its hook reads the output; when the command
