@@ -55,6 +55,20 @@ def distros(monkeypatch):
         ("Package 'libffi', required by 'virtual:world', not found", ["libffi.pc"]),
         ("The system library `openssl` required by crate `openssl-sys`", ["openssl.pc"]),
         ('ERROR: Dependency "cairo" not found, tried pkgconfig', ["cairo.pc"]),
+        # pip install from source, Debian 13 (tests/e2e/pip-source.sh)
+        ('meson.build:31:12: ERROR: Dependency "cairo" not found (tried pkg-config)', ["cairo.pc"]),
+        (
+            "Error: Please make sure the libxml2 and libxslt development packages are installed.",
+            ["-lxml2", "-lxslt"],
+        ),
+        ("RequiredDependencyException: jpeg", ["jpeglib.h"]),
+        ("RequiredDependencyException: zlib", ["zlib.h"]),
+        ("error: xmlsec1 is not installed or not in path.", ["xmlsec1.pc"]),
+        (
+            "Command 'pkg-config --exists mysqlclient' returned non-zero exit status 1.\n"
+            "Command 'pkg-config --exists mariadb' returned non-zero exit status 1.",
+            ["mysqlclient.pc", "mariadb.pc"],
+        ),
         ("Error: pg_config executable not found.", ["pg_config"]),
         ("checking for pg_config... no", ["pg_config"]),
         ("configure: error: gsl-config not found, is GSL installed?", ["gsl-config"]),

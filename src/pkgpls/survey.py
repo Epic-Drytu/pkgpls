@@ -56,6 +56,11 @@ def _python_module(name: str) -> str:
     return _PYTHON_MODULES[name.removeprefix("_")]
 
 
+def _pillow_dependency(name: str) -> str:
+    """Pillow names what it lacks by a short name: jpeg, zlib, freetype..."""
+    return {"jpeg": "jpeglib.h", "zlib": "zlib.h"}.get(name, f"-l{name}")
+
+
 def _r_missing(name: str) -> str:
     """R packages name a pkg-config module (libxml-2.0) or the library file (libudunits2.so)."""
     if _is_library(name):
@@ -74,7 +79,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"fatal error: {_QUOTE}({_HEADER}){_QUOTE} file not found", "{}"),  # Clang
         (rf"cannot find -l({_MODULE})", "-l{}"),  # ld
         (rf"unable to find library -l({_MODULE})", "-l{}"),  # lld
-        (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} not found, tried pkg", "{}.pc"),  # Meson
+        (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} not found(?:, | \()tried pkg", "{}.pc"),  # Meson
         (rf"No package {_QUOTE}({_MODULE}){_QUOTE} found", "{}.pc"),
         (rf"Package {_QUOTE}?({_MODULE}){_QUOTE}? was not found in the pkg-config", "{}.pc"),
         (rf"Package {_QUOTE}({_MODULE}){_QUOTE}, required by [^\n]{{0,200}}?, not found", "{}.pc"),
@@ -88,6 +93,14 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"package configuration file provided by {_QUOTE}?\"?({_MODULE})", "cmake:{}"),
         (rf"Configuration failed because ({_MODULE}) was not found", _r_missing),  # R packages
         (rf"pkg-config knows about ({_MODULE})\.\.\. no", "{}.pc"),  # R and autoconf scripts
+        # setup.py scripts: lxml, Pillow, xmlsec, mysqlclient
+        (
+            r"lib([\w+-]+)(?= (?:and lib[\w+-]+ )?development packages? (?:is|are) installed)",
+            "-l{}",
+        ),
+        (r"RequiredDependencyException: (\w+)", _pillow_dependency),
+        (rf"error: ({_MODULE}) is not installed or not in path", "{}.pc"),
+        (rf"pkg-config --exists ({_MODULE}){_QUOTE}? returned non-zero", "{}.pc"),
         (
             r"Could not find (?:directory of )?(OpenSSL) (?:installation|via pkg-config)",
             "openssl.pc",
