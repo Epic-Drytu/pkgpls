@@ -3,3 +3,6 @@ contact_links:
   - name: Security problem
     url: https://github.com/lucas-gonzales-dev/pkgpls/security/advisories/new
     about: Report it privately.
+  - name: Question or idea
+    url: https://github.com/lucas-gonzales-dev/pkgpls/discussions
+    about: Ask, or propose something, in Discussions.

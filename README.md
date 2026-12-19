@@ -519,6 +519,16 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
   file, which is how headers lead to packages.
 - **NixOS and Gentoo are not covered.** They do not map a library to one installable package.
 
+## Roadmap
+
+Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/pkgpls/discussions/8):
+
+- **0.5.1:** maps refreshed every week again, automatic releases.
+- **0.6:** R package build errors, measured against Posit's sysreqs ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5)); node-gyp and native Ruby gems ([#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6)); CXXABI and GCC symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); ARM64 maps ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)).
+- **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
+
+New here? [#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1) is a small first PR. Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).
+
 ## Contributing
 
 The most useful report is a wrong answer: [tell us what you ran and what you got](https://github.com/lucas-gonzales-dev/pkgpls/issues/new/choose).
