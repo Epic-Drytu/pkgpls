@@ -80,6 +80,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"cannot find -l({_MODULE})", "-l{}"),  # ld
         (rf"unable to find library -l({_MODULE})", "-l{}"),  # lld
         (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} not found(?:, | \()tried pkg", "{}.pc"),  # Meson
+        (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} is required but not found", "{}.pc"),
         (rf"No package {_QUOTE}({_MODULE}){_QUOTE} found", "{}.pc"),
         (rf"Package {_QUOTE}?({_MODULE}){_QUOTE}? was not found in the pkg-config", "{}.pc"),
         (rf"Package {_QUOTE}({_MODULE}){_QUOTE}, required by [^\n]{{0,200}}?, not found", "{}.pc"),
@@ -89,6 +90,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             "{}",
         ),
         (rf"(?<![\w.+-])({_CONFIG}):? not found", "{}"),
+        (rf"(?:Could not run |No such file or directory: {_QUOTE})({_CONFIG})\b", "{}"),
         (rf"Could NOT find ({_MODULE})", "cmake:{}"),  # CMake find modules
         (rf"package configuration file provided by {_QUOTE}?\"?({_MODULE})", "cmake:{}"),
         (rf"Configuration failed because ({_MODULE}) was not found", _r_missing),  # R packages

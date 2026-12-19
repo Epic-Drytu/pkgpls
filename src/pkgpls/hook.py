@@ -47,6 +47,8 @@ SIGNS = (
     "development package",
     "RequiredDependencyException",
     "is not installed",
+    "Could not run ",
+    "No such file or directory: ",
 )
 _SIGNS = re.compile("|".join(re.escape(sign) for sign in SIGNS))
 ELSEWHERE = re.compile(r"\b(docker|podman|nerdctl|kubectl|ssh|vagrant|lxc|distrobox|toolbox)\b")
