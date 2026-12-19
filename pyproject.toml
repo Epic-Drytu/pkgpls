@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pkgpls"
-version = "0.5.0"
+version = "0.5.1"
 description = "Paste a missing library, header or pkg-config error, get the package to install on 22 Linux releases. Know where a binary runs before you ship it."
 readme = "README.md"
 requires-python = ">=3.10"

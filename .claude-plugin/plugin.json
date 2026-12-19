@@ -1,7 +1,7 @@
 {
   "name": "pkgpls",
   "displayName": "pkgpls",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "When a command fails for a missing Linux library, header or module, names the package, checks that it comes from the distribution's signed repositories, and gives Claude the install command.",
   "author": {
     "name": "lucas-gonzales-dev",

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.1 (2026-12-19)
 
 - Reads the failures of R packages built from source: a missing library file
   (`Configuration failed because libudunits2.so was not found`), `pkg-config knows about X... no`
