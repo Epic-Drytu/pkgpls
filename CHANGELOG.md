@@ -9,6 +9,8 @@
 - Any missing `*-config` program is read, and 91 of them lead to a package (gsl-config,
   gdal-config, geos-config, krb5-config, sdl2-config, mysql_config...), mapped from Debian's file
   index.
+- Maps refreshed on 19 December 2026: 11 of the 22 changed since 0.5.0, mostly new library
+  versions (Arch rebuilt its Haskell packages).
 - A log that names both `Magick++.h` and the `Magick++` module gives one package, not two that
   conflict.
 
