@@ -1,0 +1,10 @@
+# pre-commit (https://pre-commit.com): fail the commit when a virtualenv, a binary or a directory
+# of them needs a native library that this system lacks. Name the paths in `args`.
+- id: pkgpls-check
+  name: pkgpls check
+  description: Fail when a native library that the paths in args need is missing on this system
+  entry: pkgpls check
+  language: python
+  pass_filenames: false
+  always_run: true
+  require_serial: true
