@@ -201,3 +201,36 @@ def test_instructions_describe_the_loop_from_error_to_install():
     text = answer["result"]["instructions"]
     assert "find_package" in text and "verify_packages" in text
     assert "without asking" in text
+
+
+def test_the_install_buttons_start_this_server():
+    """The Cursor and VS Code buttons in the README carry their config inside the link."""
+    import base64
+    import re
+    import urllib.parse
+    from pathlib import Path
+
+    readme = (Path(__file__).parents[1] / "README.md").read_text()
+    cursor = re.findall(r"cursor\.com/en/install-mcp\?name=pkgpls&config=([\w%]+)", readme)
+    vscode = re.findall(r"vscode\.dev/redirect/mcp/install\?name=pkgpls&config=([\w%.-]+)", readme)
+    assert cursor and vscode
+    for config in cursor:
+        decoded = json.loads(base64.b64decode(urllib.parse.unquote(config)))
+        assert decoded == {"command": "uvx", "args": ["pkgpls", "mcp"]}
+    for config in vscode:
+        decoded = json.loads(urllib.parse.unquote(config))
+        assert decoded["command"] == "uvx" and decoded["args"] == ["pkgpls", "mcp"]
+
+
+def test_the_gemini_extension_starts_this_server_at_this_version():
+    from pathlib import Path
+
+    import tomllib
+
+    root = Path(__file__).parents[1]
+    extension = json.loads((root / "gemini-extension.json").read_text())
+    project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
+    plugin = json.loads((root / ".claude-plugin" / "plugin.json").read_text())
+    assert extension["version"] == project["version"] == plugin["version"]
+    assert extension["mcpServers"]["pkgpls"] == {"command": "uvx", "args": ["pkgpls", "mcp"]}
+    assert (root / extension["contextFileName"]).is_file()

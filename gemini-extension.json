@@ -1,0 +1,12 @@
+{
+  "name": "pkgpls",
+  "version": "0.5.1",
+  "description": "When a command fails for a missing Linux library, header or module, names the package for 22 Linux releases from their official indexes, and checks it comes from the distribution's signed repositories.",
+  "mcpServers": {
+    "pkgpls": {
+      "command": "uvx",
+      "args": ["pkgpls", "mcp"]
+    }
+  },
+  "contextFileName": "GEMINI.md"
+}

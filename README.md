@@ -56,8 +56,13 @@ command for this machine.
 The whole loop, from the failure to the program running, was tested in clean images of Ubuntu
 24.04, Debian 13, Fedora 45, AlmaLinux 9, Alpine 3.25, Arch, openSUSE Tumbleweed and Void.
 
-Cursor, Codex, Gemini CLI, VS Code and Claude Desktop use the MCP server: see
-[Coding agents](#coding-agents).
+Cursor, Codex, Gemini CLI, VS Code and Claude Desktop use the MCP server. One click, with
+[uv](https://docs.astral.sh/uv/) installed (the buttons run `uvx pkgpls mcp`):
+
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=pkgpls&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJwa2dwbHMiLCJtY3AiXX0%3D)
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_pkgpls-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=pkgpls&config=%7B%22name%22%3A%22pkgpls%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22pkgpls%22%2C%22mcp%22%5D%7D)
+
+Or by hand: see [Coding agents](#coding-agents).
 
 ## By hand
 
@@ -372,7 +377,19 @@ command = "pkgpls"
 args = ["mcp"]
 ```
 
-Cursor (`.cursor/mcp.json`), Gemini CLI (`~/.gemini/settings.json`) and Claude Desktop:
+Cursor and VS Code in one click (needs [uv](https://docs.astral.sh/uv/)):
+
+[![Install in Cursor](https://cursor.com/deeplink/mcp-install-dark.svg)](https://cursor.com/en/install-mcp?name=pkgpls&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJwa2dwbHMiLCJtY3AiXX0%3D)
+[![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_pkgpls-0098FF?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=pkgpls&config=%7B%22name%22%3A%22pkgpls%22%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22pkgpls%22%2C%22mcp%22%5D%7D)
+
+Gemini CLI, as an extension (MCP server and instructions, needs uv):
+
+```bash
+gemini extensions install https://github.com/lucas-gonzales-dev/pkgpls
+```
+
+Cursor (`.cursor/mcp.json`), Gemini CLI without the extension (`~/.gemini/settings.json`) and
+Claude Desktop:
 
 ```json
 { "mcpServers": { "pkgpls": { "command": "pkgpls", "args": ["mcp"] } } }

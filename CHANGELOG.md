@@ -2,6 +2,8 @@
 
 ## 0.5.1 (2026-12-20)
 
+- One-click install in Cursor and VS Code (buttons in the README, running `uvx pkgpls mcp`), and
+  a Gemini CLI extension: `gemini extensions install https://github.com/lucas-gonzales-dev/pkgpls`.
 - Reads errors in 19 languages. On a machine set to Portuguese, Spanish, German, Russian, Chinese
   or Japanese, bash, the loader, GCC and ld write their errors in that language
   (`comando não encontrado`, `erro fatal`, `Datei oder Verzeichnis nicht gefunden`); the words
