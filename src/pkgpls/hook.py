@@ -60,7 +60,9 @@ def is_root() -> bool:
 
 
 def might_be_missing(output: str) -> bool:
-    return bool(_SIGNS.search(output))
+    from .english import in_english  # small, and only read when the English words are not there
+
+    return bool(_SIGNS.search(output) or _SIGNS.search(in_english(output)))
 
 
 def host_distro_id() -> str | None:

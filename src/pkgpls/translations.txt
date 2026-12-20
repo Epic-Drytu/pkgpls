@@ -1,0 +1,96 @@
+Adresář nebo soubor neexistuje	No such file or directory
+Arquivo ou diretório inexistente	No such file or directory
+Aucun fichier ou dossier de ce nom	No such file or directory
+Bestand of map bestaat niet	No such file or directory
+Böyle bir dosya ya da dizin yok	No such file or directory
+Datei oder Verzeichnis nicht gefunden	No such file or directory
+Fehler beim Laden der Shared Libraries	error while loading shared libraries
+Ficheiro ou pasta inexistente	No such file or directory
+File o directory non esistente	No such file or directory
+Filen eller katalogen finns inte	No such file or directory
+Kann die Shared-Object-Datei nicht öffnen	cannot open shared object file
+Không có tập tin hoặc thư mục như vậy	No such file or directory
+Kommando nicht gefunden	command not found
+Ne peut ouvrir le fichier d'objet partagé	cannot open shared object file
+Nie ma takiego pliku ani katalogu	No such file or directory
+No existe el fichero o el directorio	No such file or directory
+Tidak ada berkas atau direktori seperti itu	No such file or directory
+bulunamadı	cannot find
+błąd podczas wczytywania bibliotek dzielonych	error while loading shared libraries
+chyba během načítání sdílených knihoven	error while loading shared libraries
+comando non trovato	command not found
+comando não encontrado	command not found
+commande introuvable	command not found
+erreur lors du chargement des librairies partagées	error while loading shared libraries
+erro ao carregar bibliotecas compartilhadas	error while loading shared libraries
+erro ao carregar bibliotecas partilhadas	error while loading shared libraries
+erro fatal	fatal error
+error al cargar las bibliotecas compartidas	error while loading shared libraries
+error fatal	fatal error
+error ketika melod perpustakaan terbagi	error while loading shared libraries
+errore durante il caricamento delle librerie condivise	error while loading shared libraries
+fatale fout	fatal error
+fel när delade bibliotek laddades	error while loading shared libraries
+fout bij laden van gedeelde bibliotheken	error while loading shared libraries
+gặp lỗi khi nạp thư viện dùng chung	error while loading shared libraries
+impossibile aprire il file oggetto condiviso	cannot open shared object file
+impossibile trovare	cannot find
+impossível abrir ficheiro-objecto partilhado	cannot open shared object file
+kan gedeeld objectbestand niet openen	cannot open shared object file
+kan inte hitta	cannot find
+kan inte öppna delad objektfil	cannot open shared object file
+kann nicht gefunden werden	cannot find
+không thể mở tập tin đối tượng dùng chung	cannot open shared object file
+không tìm thấy	cannot find
+không tìm thấy lệnh	command not found
+kommandot finns inte	command not found
+komut yok	command not found
+lỗi nghiêm trọng	fatal error
+nie można otworzyć pliku obiektu dzielonego	cannot open shared object file
+nie znaleziono polecenia	command not found
+no se puede abrir el fichero del objeto compartido	cannot open shared object file
+no se puede encontrar	cannot find
+não foi possível localizar	cannot find
+não é possível abrir arquivo compartilhado	cannot open shared object file
+opdracht niet gevonden	command not found
+orden no encontrada	command not found
+paylaşımlı kitaplıklar yüklenirken hata oluştu	error while loading shared libraries
+paylaşımlı nesne dosyası açılamıyor	cannot open shared object file
+perintah tidak ditemukan	command not found
+příkaz nenalezen	command not found
+sdílený objektový soubor nelze otevřít	cannot open shared object file
+tidak dapat membuka berkas objek terbagi	cannot open shared object file
+tidak dapat menemukan	cannot find
+ : ne peut pas trouver	cannot find
+ölümcül hata	fatal error
+Немає такого файла або каталогу	No such file or directory
+Нет такого файла или каталога	No such file or directory
+команда не найдена	command not found
+команди не знайдено	command not found
+критична помилка	fatal error
+не вдалося відкрити файл об’єктів спільного використання	cannot open shared object file
+не вдалося знайти	cannot find
+невозможно найти	cannot find
+невозможно открыть разделяемый объектный файл	cannot open shared object file
+ошибка при загрузке разделяемых библиотек	error while loading shared libraries
+помилка під час спроби завантажити бібліотеки спільного використання	error while loading shared libraries
+фатальная ошибка	fatal error
+が見つかりません	cannot find
+そのようなファイルやディレクトリはありません	No such file or directory
+コマンドが見つかりません	command not found
+共有オブジェクトファイルを開けません	cannot open shared object file
+共有ライブラリのロード中にエラーが発生しました	error while loading shared libraries
+命令找不到	command not found
+嚴重錯誤	fatal error
+无法打开共享目标文件	cannot open shared object file
+未找到命令	command not found
+沒有此一檔案或目錄	No such file or directory
+没有那个文件或目录	No such file or directory
+無法開啟共用物件	cannot open shared object file
+致命的エラー	fatal error
+載入共用函式庫時發生錯誤	error while loading shared libraries
+载入共享库时出错	error while loading shared libraries
+그런 파일이나 디렉터리가 없습니다	No such file or directory
+동적 라이브러리를 읽어들이는데 오류가 발생했습니다	error while loading shared libraries
+동적 오브젝트 파일을 열 수 없습니다	cannot open shared object file
+명령을 찾을 수 없음	command not found

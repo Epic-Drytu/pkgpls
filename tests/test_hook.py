@@ -184,3 +184,8 @@ def test_every_error_the_reader_knows_passes_the_quick_look():
 def test_quick_look_skips_ordinary_output():
     assert not hook.might_be_missing("total 8\n-rw-r--r-- 1 lucas lucas 12 README.md\n")
     assert hook.might_be_missing(FUSE_ERROR)
+
+
+def test_quick_look_sees_errors_in_other_languages():
+    assert hook.might_be_missing("bash: linha 1: protoc: comando não encontrado\n")
+    assert hook.might_be_missing("error fatal: zlib.h: No existe el archivo o el directorio\n")

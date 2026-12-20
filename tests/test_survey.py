@@ -392,3 +392,27 @@ def test_shipped_releases_know_their_programs():
 
     assert provider("bin:protoc", find_distro("debian:13")) == "protobuf-compiler"
     assert provider("bin:dot", find_distro("fedora:44")) == "graphviz"
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        # A machine set to Portuguese, as Ubuntu's language packs translate them
+        ("bash: linha 1: protoc: comando não encontrado", ["bin:protoc"]),
+        ("x.c:1:10: erro fatal: zlib.h: Arquivo ou diretório inexistente", ["zlib.h"]),
+        (
+            "app: erro ao carregar bibliotecas compartilhadas: libfuse.so.2: não é possível "
+            "abrir arquivo compartilhado: Arquivo ou diretório inexistente",
+            ["libfuse.so.2"],
+        ),
+        (
+            "/usr/bin/ld: não foi possível localizar -lpq: Arquivo ou diretório inexistente",
+            ["-lpq"],
+        ),
+        # Spanish, German
+        ("x.c:1:10: error fatal: zlib.h: No existe el archivo o el directorio", ["zlib.h"]),
+        ("bash: protoc: Kommando nicht gefunden.", ["bin:protoc"]),
+    ],
+)
+def test_reads_errors_in_other_languages(text, names):
+    assert names_in(text) == names

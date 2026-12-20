@@ -123,7 +123,8 @@ it. `pkgpls` joins the two.
 ### `find`: what does this error want?
 
 It reads the errors of the loader, `ldd`, GCC, Clang, `ld`, pkg-config, CMake, autoconf, Meson,
-Cargo, R and pip builds, and the shell's `command not found`. Give it a whole log: when the log has an error, only what the error names counts.
+Cargo, R and pip builds, and the shell's `command not found`, in English or in 18 other languages
+(`comando não encontrado`, `erro fatal`). Give it a whole log: when the log has an error, only what the error names counts.
 
 ```console
 $ pip install psycopg2 2>&1 | pkgpls find -

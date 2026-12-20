@@ -9,6 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .distro import HEADERS, PACKAGES, Distro, Table, read_table
+from .english import in_english
 from .scan import ScanResult, find_too_new, parse_version, scan
 
 # Any dotted name. Whether it is a library is decided by _is_library, because a pattern that
@@ -97,7 +98,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"Configuration failed because ({_MODULE}) was not found", _r_missing),  # R packages
         (rf"pkg-config knows about ({_MODULE})\.\.\. no", "{}.pc"),  # R and autoconf scripts
         # A program, not a library: protoc, h5cc, dot
-        (rf"\b(?:ba|da|z)?sh: (?:line )?(?:\d+: )?({_PROGRAM}): (?:command )?not found", "bin:{}"),
+        (rf"\b(?:ba|da|z)?sh: (?:\w+ )?(?:\d+: )?({_PROGRAM}): (?:command )?not found", "bin:{}"),
         (rf"Failed to run ({_PROGRAM})\b", "bin:{}"),
         (rf"Could not find `?({_PROGRAM})`? executable", "bin:{}"),
         (
@@ -198,6 +199,7 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
     With `probes`, the headers a configure script looked for and did not find count when
     nothing else does: right for a configure that failed, wrong for one that went on.
     """
+    text = in_english(text)
     found = [
         kind(name) if callable(kind) else kind.format(name)
         for error, kind in _ERRORS

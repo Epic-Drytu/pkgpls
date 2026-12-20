@@ -2,6 +2,11 @@
 
 ## 0.5.1 (2026-12-20)
 
+- Reads errors in 19 languages. On a machine set to Portuguese, Spanish, German, Russian, Chinese
+  or Japanese, bash, the loader, GCC and ld write their errors in that language
+  (`comando não encontrado`, `erro fatal`, `Datei oder Verzeichnis nicht gefunden`); the words
+  come from their own catalogs at the Translation Project
+  ([tools/build_translations.py](tools/build_translations.py)).
 - Names the package for a missing program, as a multi-distro command-not-found:
   `bash: protoc: command not found` gives protobuf-compiler on Debian and Fedora, protoc on
   Alpine, protobuf on Arch. Programs come from the same indexes as libraries, for 21 releases
