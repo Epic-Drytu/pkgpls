@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import gzip
 import io
 import json
@@ -23,7 +24,7 @@ from xml.etree import ElementTree
 
 import tomllib
 
-from pkgpls.distro import PACKAGE
+from pkgpls.distro import PACKAGE, read_table
 from pkgpls.survey import DRIVER_LIBRARY
 
 TOOLS = Path(__file__).parent
@@ -63,8 +64,10 @@ HEADERS_INDEX = "https://deb.debian.org/debian/dists/trixie/main/Contents-{}.gz"
 Pairs = Iterator[tuple[str, str]]
 
 _LIBRARY = re.compile(r"[^/\s]+\.so(?:\.[^/\s]+)?")
+# Debian and Ubuntu keep libraries in a directory named for the CPU
+_MULTIARCH = r"(?:(?:x86_64|aarch64)-linux-gnu/)?"
 _DEBIAN_LINE = re.compile(
-    r"(?:usr/)?lib(?:64)?/(?:x86_64-linux-gnu/)?(" + _LIBRARY.pattern + r")\s+(\S+)"
+    r"(?:usr/)?lib(?:64)?/" + _MULTIARCH + "(" + _LIBRARY.pattern + r")\s+(\S+)"
 )
 _ARCH_FILE = re.compile(r"usr/lib/(" + _LIBRARY.pattern + ")")
 _RPM_PROVIDE = re.compile(r"(" + _LIBRARY.pattern + r")\(\)\(64bit\)")
@@ -72,7 +75,7 @@ _RPM_VERSION = re.compile(r"lib(?:c|stdc\+\+)\.so\.6\((GLIBC(?:XX)?_[\d.]+)\)\(6
 _RELEASE = re.compile(r"\d+\.\d+")
 _PC_NAME = r"[\w.+-]+"
 _PC_FILE = re.compile(
-    r"usr/(?:lib|lib64|share)/(?:x86_64-linux-gnu/)?pkgconfig/(" + _PC_NAME + r")\.pc"
+    r"usr/(?:lib|lib64|share)/" + _MULTIARCH + "pkgconfig/(" + _PC_NAME + r")\.pc"
 )
 _RPM_PC = re.compile(r"pkgconfig\((" + _PC_NAME + r")\)")
 # Driver libraries must match the kernel driver, so one fixed version can break the display.
@@ -80,13 +83,13 @@ UNWANTED = re.compile(r"(?:lib)?nvidia-.+-\d{3}(?:-server)?")
 # openSUSE's 32-bit packages claim the same pkg-config modules as the normal ones, and its -mini
 # packages are cut down to build the distro itself: systemd-mini conflicts with systemd.
 _RPM_UNWANTED = re.compile(r".+-(?:32bit|mini)")
-_HEADER = re.compile(r"usr/include/(?:x86_64-linux-gnu/)?(\S+\.(?:h|hh|hpp|hxx))")
+_HEADER = re.compile(r"usr/include/" + _MULTIARCH + r"(\S+\.(?:h|hh|hpp|hxx))")
 # CMake's find_package(Name) looks for NameConfig.cmake or name-config.cmake.
 _CMAKE = re.compile(
-    r"usr/(?:lib/(?:x86_64-linux-gnu/)?|share/(?:[^/]+/)?)cmake/(?:[^/]+/)*"
+    r"usr/(?:lib/" + _MULTIARCH + "|share/(?:[^/]+/)?)cmake/(?:[^/]+/)*"
     r"([^/]+?)(?:-config|Config)\.cmake"
 )
-_LINK = re.compile(r"usr/lib/(?:x86_64-linux-gnu/)?lib([^/\s]+)\.so")
+_LINK = re.compile(r"usr/lib/" + _MULTIARCH + r"lib([^/\s]+)\.so")
 # Programs that build scripts call to find a library: gsl-config, mysql_config
 _CONFIG = re.compile(r"usr/bin/([\w.+-]+[-_]config)")
 # Programs, as bin:protoc. Debian still lists some under /bin.
@@ -117,7 +120,7 @@ def parse_debian(source: IO[bytes]) -> Pairs:
                     yield library, package
 
 
-def parse_rpm(source: IO[bytes]) -> Pairs:
+def parse_rpm(source: IO[bytes], arch: str = "x86_64") -> Pairs:
     common = "{http://linux.duke.edu/metadata/common}"
     rpm = "{http://linux.duke.edu/metadata/rpm}"
     # The index comes from the distro over HTTPS, and expat does not fetch external entities.
@@ -125,7 +128,12 @@ def parse_rpm(source: IO[bytes]) -> Pairs:
         if package.tag != common + "package":
             continue
         name = package.findtext(common + "name", "")
-        if _RPM_UNWANTED.fullmatch(name):
+        # openSUSE Leap has one repository for every CPU
+        if _RPM_UNWANTED.fullmatch(name) or package.findtext(common + "arch") not in (
+            None,
+            arch,
+            "noarch",
+        ):
             package.clear()
             continue
         for entry in package.iterfind(f"{common}format/{rpm}provides/{rpm}entry"):
@@ -397,25 +405,71 @@ def _unzstd(data: bytes) -> bytes:
     return subprocess.run(command, input=data, stdout=subprocess.PIPE, check=True).stdout  # noqa: S603
 
 
-def read_pairs(distro: Mapping[str, Any]) -> list[tuple[str, str]]:
+def read_pairs(distro: Mapping[str, Any], arch: str = "x86_64") -> list[tuple[str, str]]:
     pairs: list[tuple[str, str]] = []
     published: set[str] = set()
+    parse = PARSERS[distro["format"]]
+    if distro["format"] == "rpm" and arch != "x86_64":
+        parse = functools.partial(parse_rpm, arch=arch)
     for url in distro["urls"]:
         is_rpm = distro["format"] == "rpm"
         source = _open_rpm(url) if is_rpm else io.BytesIO(_download(url))
-        pairs += PARSERS[distro["format"]](source)
+        pairs += parse(source)
         for component in distro.get("components", []):
-            packages = f"{url.rpartition('/')[0]}/{component}/binary-amd64/Packages.gz"
+            packages = (
+                f"{url.rpartition('/')[0]}/{component}/binary-{_DEBIAN_ARCH[arch]}/Packages.gz"
+            )
             text = gzip.decompress(_download(packages)).decode()
             published |= set(re.findall(r"^Package: (\S+)$", text, re.MULTILINE))
     for repository, urls in distro.get("extra", {}).items():
         have = {library for library, _ in pairs}
         for url in urls:
-            extra = PARSERS[distro["format"]](_open_rpm(url))
+            extra = parse(_open_rpm(url))
             pairs += [(lib, f"{pkg}@{repository}") for lib, pkg in extra if lib not in have]
     if published:
         pairs = [(library, package) for library, package in pairs if package in published]
     return pairs
+
+
+_DEBIAN_ARCH = {"x86_64": "amd64", "aarch64": "arm64"}
+# The same index for another CPU: (old, new) replacements in its URLs. Arch Linux has no aarch64.
+_ARCH_URLS = {
+    "aarch64": [
+        ("://archive.ubuntu.com/ubuntu/", "://ports.ubuntu.com/ubuntu-ports/"),
+        ("/Contents-amd64.gz", "/Contents-arm64.gz"),
+        ("/x86_64-repodata", "/aarch64/aarch64-repodata"),
+        ("/x86_64/", "/aarch64/"),
+        ("/x86_64", "/aarch64"),
+        (
+            "://download.opensuse.org/tumbleweed/",
+            "://download.opensuse.org/ports/aarch64/tumbleweed/",
+        ),
+    ]
+}
+_NO_PORT = {"aarch64": {"arch"}}
+
+
+def for_arch(distro: Mapping[str, Any], arch: str) -> dict[str, Any] | None:
+    """The distro entry with the index URLs of another CPU, or None if it has no port."""
+    if distro["id"].partition(":")[0] in _NO_PORT.get(arch, set()):
+        return None
+
+    def move(url: str) -> str:
+        for old, new in _ARCH_URLS[arch]:
+            if old in url:
+                url = url.replace(old, new, 1)
+                if old.startswith("/x86_64"):
+                    break
+        return url
+
+    extra = {name: [move(url) for url in urls] for name, urls in distro.get("extra", {}).items()}
+    return {**distro, "urls": [move(url) for url in distro["urls"]], "extra": extra}
+
+
+def differences(base: Mapping[str, str], other: Mapping[str, str]) -> dict[str, str]:
+    """What another CPU's map changes: new or different entries, and "-" for those it lacks."""
+    changed = {name: package for name, package in other.items() if base.get(name) != package}
+    return changed | {name: "-" for name in base if name not in other}
 
 
 def main() -> None:
@@ -423,13 +477,17 @@ def main() -> None:
     overrides = tomllib.loads((TOOLS / "overrides.toml").read_text())
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ids", nargs="*", help="distros to rebuild (default: all)")
-    wanted = parser.parse_args().ids
+    parser.add_argument(
+        "--arch", default="x86_64", choices=["x86_64", *_ARCH_URLS], help="CPU of the indexes"
+    )
+    arguments = parser.parse_args()
+    wanted, arch = arguments.ids, arguments.arch
     unknown = set(wanted) - {distro["id"] for distro in distros}
     if unknown:
         parser.error(f"not in distros.toml: {', '.join(sorted(unknown))}")
 
     DATA.mkdir(exist_ok=True)
-    if not wanted:
+    if not wanted and arch == "x86_64":
         write_headers()
         write_pypi()
     for distro in distros:
@@ -440,9 +498,13 @@ def main() -> None:
         for key in (name.partition(":")[0], name):
             entries = overrides.get(key, {})
             own = own | entries | {"fallback": own["fallback"] | entries.get("fallback", {})}
+        path = DATA / f"{name.replace(':', '-')}.txt.gz"
+        if arch != "x86_64":
+            if moved := for_arch(distro, arch):
+                write_port(moved, arch, own, path)
+            continue
         index = build(read_pairs(distro), fallbacks=own.pop("fallback"), overrides=own)
         versions, packages = split_versions(index, distro.get("versions", {}))
-        path = DATA / f"{name.replace(':', '-')}.txt.gz"
         programs = {key: package for key, package in packages.items() if key.startswith("bin:")}
         packages = {key: package for key, package in packages.items() if key not in programs}
         ensure_plausible(name, packages)
@@ -453,6 +515,19 @@ def main() -> None:
         print(
             f"{name}: {len(packages)} libraries, {len(programs)} programs, {versions}, {size} KiB"
         )
+
+
+def write_port(distro: Mapping[str, Any], arch: str, own: dict[str, Any], base: Path) -> None:
+    """DATA/<arch>/<distro>: what the x86-64 map at `base` gets wrong on this CPU."""
+    index = build(read_pairs(distro, arch), fallbacks=own.pop("fallback"), overrides=own)
+    versions, packages = split_versions(index, distro.get("versions", {}))
+    ensure_plausible(f"{distro['id']} {arch}", packages)
+    libraries, _ = read_table(base)
+    programs, _ = read_table(DATA / "programs" / base.name)
+    changes = differences({**libraries, **programs}, packages)
+    (DATA / arch).mkdir(exist_ok=True)
+    write(DATA / arch / base.name, versions, changes)
+    print(f"{distro['id']} {arch}: {len(changes)} of {len(packages)} differ")
 
 
 def wheel_libraries(name: str) -> list[str]:

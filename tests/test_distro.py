@@ -205,3 +205,44 @@ def test_programs_are_read_only_when_one_is_asked_for(tmp_path):
     assert table.get("bin:x") == "x"
     assert "bin:protoc" not in table
     assert list(table) == ["libz.so.1"]
+
+
+@pytest.fixture
+def arm_port(tmp_path, monkeypatch):
+    base = {"libz.so.1": "zlib1g", "libquadmath.so.0": "libquadmath0", "libx.so.1": "x1"}
+    write_map(tmp_path / "debian-13.txt.gz", base, "GLIBC=2.41")
+    (tmp_path / "programs").mkdir()
+    write_map(tmp_path / "programs" / "debian-13.txt.gz", {"bin:protoc": "protobuf-compiler"})
+    (tmp_path / "aarch64").mkdir()
+    port = {"ld-linux-aarch64.so.1": "libc6", "libquadmath.so.0": "-", "libx.so.1": "x1-arm"}
+    port |= {"libx.so.2": "x2", "bin:protoc": "protoc-arm"}
+    write_map(tmp_path / "aarch64" / "debian-13.txt.gz", port, "GLIBC=2.41")
+    monkeypatch.setattr(distro, "DATA", tmp_path)
+
+
+@pytest.mark.usefixtures("arm_port")
+def test_on_arm64_the_port_answers_first():
+    packages = distro.find_distro("debian:13", arch="aarch64").packages
+    assert packages["libz.so.1"] == "zlib1g"  # the same on both
+    assert packages["libx.so.1"] == "x1-arm" and packages["ld-linux-aarch64.so.1"] == "libc6"
+    assert "libquadmath.so.0" not in packages  # x86-64 only
+    assert packages["bin:protoc"] == "protoc-arm"
+    assert sorted(packages) == [
+        "bin:protoc",
+        "ld-linux-aarch64.so.1",
+        "libx.so.1",
+        "libx.so.2",
+        "libz.so.1",
+    ]
+    assert distro.find_distro("debian:13", arch="aarch64").library_named("x") == "libx.so.2"
+
+
+@pytest.mark.usefixtures("arm_port")
+def test_x86_64_and_cpus_without_a_port_keep_the_map(monkeypatch):
+    for arch in ("x86_64", "riscv64", "../aarch64", "aarch64/.."):
+        packages = distro.find_distro("debian:13", arch=arch).packages
+        assert packages["libquadmath.so.0"] == "libquadmath0" and "libx.so.2" not in packages
+    monkeypatch.setattr(distro, "host_arch", lambda: "aarch64")
+    distro.machine_arch.cache_clear()
+    assert distro.find_distro("debian:13").packages["libx.so.1"] == "x1-arm"
+    distro.machine_arch.cache_clear()

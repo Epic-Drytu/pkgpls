@@ -314,3 +314,95 @@ def test_a_program_goes_to_the_package_named_after_it():
 def test_a_program_with_so_in_its_name_is_not_a_library():
     pairs = [("bin:dict.sort", "dict-tools"), ("bin:dict.sort", "dict")]
     assert bi.build(pairs, {})["bin:dict.sort"] == "dict"
+
+
+# ARM64: the same indexes, built for aarch64, stored as what differs from x86-64.
+
+
+def test_each_index_url_has_an_arm64_twin():
+    debian = {
+        "id": "ubuntu:24.04",
+        "format": "debian",
+        "components": ["main"],
+        "urls": [
+            "https://archive.ubuntu.com/ubuntu/dists/noble/Contents-amd64.gz",
+            "https://deb.debian.org/debian/dists/trixie/main/Contents-amd64.gz",
+        ],
+    }
+    arm = bi.for_arch(debian, "aarch64")
+    assert arm["urls"] == [
+        "https://ports.ubuntu.com/ubuntu-ports/dists/noble/Contents-arm64.gz",
+        "https://deb.debian.org/debian/dists/trixie/main/Contents-arm64.gz",
+    ]
+    rpm = {
+        "id": "rhel:9",
+        "format": "rpm",
+        "urls": [
+            "https://dl.rockylinux.org/pub/rocky/9/BaseOS/x86_64/os",
+            "https://download.opensuse.org/tumbleweed/repo/oss",
+            "https://download.opensuse.org/distribution/leap/16.0/repo/oss",
+        ],
+        "extra": {"EPEL": ["https://dl.fedoraproject.org/pub/epel/9/Everything/x86_64"]},
+    }
+    arm = bi.for_arch(rpm, "aarch64")
+    assert arm["urls"] == [
+        "https://dl.rockylinux.org/pub/rocky/9/BaseOS/aarch64/os",
+        "https://download.opensuse.org/ports/aarch64/tumbleweed/repo/oss",
+        "https://download.opensuse.org/distribution/leap/16.0/repo/oss",  # one repo, every arch
+    ]
+    assert arm["extra"] == {"EPEL": ["https://dl.fedoraproject.org/pub/epel/9/Everything/aarch64"]}
+    void = {
+        "id": "void",
+        "format": "xbps",
+        "urls": ["https://repo-default.voidlinux.org/current/x86_64-repodata"],
+    }
+    assert bi.for_arch(void, "aarch64")["urls"] == [
+        "https://repo-default.voidlinux.org/current/aarch64/aarch64-repodata"
+    ]
+    # Arch Linux has no official aarch64 port
+    assert bi.for_arch({"id": "arch", "format": "arch", "urls": ["x"]}, "aarch64") is None
+
+
+def test_arm64_paths_are_read():
+    contents = (
+        "usr/lib/aarch64-linux-gnu/libz.so.1 libs/zlib1g\n"
+        "usr/lib/aarch64-linux-gnu/pkgconfig/zlib.pc libdevel/zlib1g-dev\n"
+    )
+    pairs = set(bi.parse_debian(io.BytesIO(gzip.compress(contents.encode()))))
+    assert ("libz.so.1", "zlib1g") in pairs and ("pc:zlib", "zlib1g-dev") in pairs
+
+
+def test_a_repository_of_every_arch_gives_only_the_wanted_ones():
+    xml = "".join(
+        f'<package type="rpm"><name>{name}</name><arch>{arch}</arch><format><rpm:provides>'
+        f'<rpm:entry name="libx.so.1()(64bit)"/></rpm:provides></format></package>'
+        for name, arch in (("x-amd", "x86_64"), ("x-arm", "aarch64"))
+    )
+    xml = f"""<metadata xmlns="http://linux.duke.edu/metadata/common"
+      xmlns:rpm="http://linux.duke.edu/metadata/rpm">{xml}</metadata>"""
+    assert list(bi.parse_rpm(io.BytesIO(xml.encode()))) == [("libx.so.1", "x-amd")]
+    assert list(bi.parse_rpm(io.BytesIO(xml.encode()), "aarch64")) == [("libx.so.1", "x-arm")]
+
+
+def test_the_arm64_map_keeps_only_what_differs():
+    x86 = {"libz.so.1": "zlib1g", "libquadmath.so.0": "libquadmath0", "bin:protoc": "pc"}
+    arm = {"libz.so.1": "zlib1g", "ld-linux-aarch64.so.1": "libc6", "bin:protoc": "protobuf"}
+    assert bi.differences(x86, arm) == {
+        "ld-linux-aarch64.so.1": "libc6",
+        "bin:protoc": "protobuf",
+        "libquadmath.so.0": "-",
+    }
+
+
+@pytest.mark.parametrize(
+    "path", sorted((bi.DATA / "aarch64").glob("*.gz")), ids=lambda path: path.name
+)
+def test_shipped_arm64_ports_are_small_and_sound(path):
+    from pkgpls.distro import PACKAGE
+
+    assert (bi.DATA / path.name).is_file()  # the x86-64 map it changes
+    assert path.stat().st_size < 64 * 1024
+    lines = gzip.decompress(path.read_bytes()).decode().split("\n")[1:-1]
+    pairs = dict(line.split("\t") for line in lines)
+    assert all(package == "-" or PACKAGE.fullmatch(package) for package in pairs.values())
+    assert "ld-linux-x86-64.so.2" not in pairs or pairs["ld-linux-x86-64.so.2"] == "-"

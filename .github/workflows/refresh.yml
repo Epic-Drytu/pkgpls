@@ -17,6 +17,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: PYTHONPATH=src python tools/build_index.py
+      - run: PYTHONPATH=src python tools/build_index.py --arch aarch64
       - name: Open a pull request if anything changed
         env:
           GH_TOKEN: ${{ github.token }}

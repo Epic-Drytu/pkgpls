@@ -2,6 +2,13 @@
 
 ## 0.5.1 (2026-12-20)
 
+- ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)). On an aarch64 machine, and
+  with `--arch aarch64` for `scan` and `where`, the answers come from each release's ARM64 index:
+  21 releases (Arch Linux has no official port). Only what differs from x86-64 is shipped, 324 KB
+  in all: on Debian 13, 244 entries that exist only on ARM64 or differ, such as the ARM64 loader
+  and Arm NN, and 1,742 x86-64 ones, such as libquadmath, that are no longer suggested there.
+  `tools/build_index.py --arch aarch64` builds them, and openSUSE Leap's RPMs, one repository
+  for every CPU, are now read for the CPU asked for.
 - A pre-commit hook, `pkgpls-check`, that runs `pkgpls check` on the paths in its `args`
   ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 - When no release packages a library, `find` prints a link to a "wrong or missing package" issue

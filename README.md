@@ -582,8 +582,11 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
   sounddevice, or a `dlopen` inside a native file, as in many GPU stacks, is invisible. A clean
   result is not a proof.
 - **Any library found among the scanned files counts as bundled.** Scan one environment at a time.
-- **The maps come from x86-64 indexes.** On ARM64 the answer differs for 2 of 17,257 libraries on
-  Debian 13, 11 of 16,992 on Ubuntu 24.04 and 2 of 15,280 on Fedora 45.
+- **ARM64 comes from the ARM64 indexes, but was not run on ARM64 hardware.** On an aarch64
+  machine (Graviton, Raspberry Pi, Jetson, an Apple-silicon VM), and with `--arch aarch64` for
+  `scan` and `where`, pkgpls reads what each release's ARM64 index changes: on Debian 13, 244
+  entries that exist only there or differ, and 1,742 x86-64 ones it must not suggest. That covers
+  21 releases; Arch Linux has no official ARM64 port, so there it answers for x86-64.
 - **Only GLIBC and GLIBCXX versions are compared**, not those of other libraries.
 - **`_dbm` and `_gdbm` of a Python built from source get no answer.** gdbm has no pkg-config
   file, which is how headers lead to packages.
@@ -594,9 +597,9 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
 Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/pkgpls/discussions/8):
 
 - **0.5.1:** build errors of R, Python, npm, Ruby and Rust packages, measured in clean images
-  ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI.
+  ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)).
 - **0.6:** Go with cgo ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11)); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)); CXXABI and GCC
-  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); ARM64 maps ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)); maps
+  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)); maps
   refreshed every week again.
 - **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import glob
 import gzip
 import os
@@ -124,6 +125,35 @@ class Table(Mapping[str, str]):
         return len(self._all)
 
 
+class Port(Mapping[str, str]):
+    """A map for another CPU: the few entries that differ from x86-64 first, then the map.
+
+    An entry of "-" is a name this CPU's release does not have.
+    """
+
+    def __init__(self, changes: bytes, base: Mapping[str, str]) -> None:
+        pairs = (line.split("\t", 1) for line in changes.decode(errors="replace").split("\n"))
+        self._changes = {
+            pair[0]: pair[1]
+            for pair in pairs
+            if len(pair) == 2 and (pair[1] == "-" or PACKAGE.fullmatch(pair[1]))
+        }
+        self._base = base
+
+    def __getitem__(self, name: str) -> str:
+        package = self._changes.get(name)
+        if package == "-":
+            raise KeyError(name)
+        return package or self._base[name]
+
+    def __iter__(self) -> Iterator[str]:
+        yield from (name for name in self._base if name not in self._changes)
+        yield from (name for name, package in self._changes.items() if package != "-")
+
+    def __len__(self) -> int:
+        return sum(1 for _ in self)
+
+
 @dataclass(frozen=True)
 class Distro:
     id: str
@@ -182,8 +212,16 @@ def supported() -> list[str]:
     return sorted((name.replace("-", ":", 1) for name in names), key=_sort_key)
 
 
-def find_distro(wanted: str) -> Distro:
-    """Accept "debian:13", a point release such as "debian:13.2", or "debian" for the newest."""
+@functools.lru_cache(maxsize=1)
+def machine_arch() -> str:
+    return host_arch()
+
+
+def find_distro(wanted: str, arch: str | None = None) -> Distro:
+    """Accept "debian:13", a point release such as "debian:13.2", or "debian" for the newest.
+
+    The map is for `arch`, this machine's CPU by default, where the release has a port for it.
+    """
     name, _, version = wanted.partition(":")
     name = _ALIASES.get(name, name)
     for candidate in reversed(supported()):
@@ -193,7 +231,13 @@ def find_distro(wanted: str) -> Distro:
         ):
             file = f"{candidate.replace(':', '-')}.txt.gz"
             programs = DATA / "programs" / file
-            return Distro(candidate, *read_table(DATA / file, programs=programs))
+            table, versions = read_table(DATA / file, programs=programs)
+            cpu = arch or machine_arch()
+            port = DATA / cpu / file
+            if re.fullmatch(r"\w+", cpu) and port.is_file():
+                changes = gzip.decompress(port.read_bytes()).partition(b"\n")[2]
+                return Distro(candidate, Port(changes, table), versions)
+            return Distro(candidate, table, versions)
     raise UnknownDistro(f"unknown distro {wanted!r}, choose from: {', '.join(supported())}")
 
 

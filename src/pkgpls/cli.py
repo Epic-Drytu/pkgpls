@@ -275,10 +275,9 @@ def _print_pip(choices: Sequence[Sequence[str]]) -> None:
 
 def _where(args: argparse.Namespace) -> int:
     _require(args.paths)
-    distros = [find_distro(name) for name in supported()]
-    results, verdicts = survey(
-        args.paths, distros, arch=args.arch or host_arch(), ignore=args.ignore
-    )
+    arch = args.arch or host_arch()
+    distros = [find_distro(name, arch) for name in supported()]
+    results, verdicts = survey(args.paths, distros, arch=arch, ignore=args.ignore)
     if args.format == "json":
         report = [
             {
@@ -315,8 +314,9 @@ def _run(args: argparse.Namespace) -> int:
     _require(args.paths)
     checking = args.command == "check"
     wanted = host_distro_id() if checking else args.distro or host_distro_id()
+    arch = host_arch() if checking else args.arch or host_arch()
     if wanted:
-        distro = find_distro(wanted)
+        distro = find_distro(wanted, arch)
     elif checking:
         # Missing libraries can still be found, only the package names are unknown.
         musl = any(Path("/lib").glob("ld-musl-*"))
@@ -326,7 +326,6 @@ def _run(args: argparse.Namespace) -> int:
             f"this system is not supported, pass --distro ({', '.join(supported())})"
         )
 
-    arch = host_arch() if checking else args.arch or host_arch()
     result = scan(args.paths, arch=arch, libc=distro.libc, ignore=args.ignore)
     if result.wrong_libc:
         other = "musl" if distro.libc == "glibc" else "glibc"

@@ -19,7 +19,7 @@ MUSL = Distro("alpine:3.25", {"libGL.so.1": "mesa-gl"})
 def distros(monkeypatch):
     known = {distro.id: distro for distro in (MUSL, OLD, NEW)}
     monkeypatch.setattr(cli, "supported", lambda: list(known))
-    monkeypatch.setattr(cli, "find_distro", known.__getitem__)
+    monkeypatch.setattr(cli, "find_distro", lambda name, arch=None: known[name])
     monkeypatch.setattr(cli, "host_distro_id", lambda: "debian:13")
     monkeypatch.setattr(cli, "host_arch", lambda: "x86_64")
 
