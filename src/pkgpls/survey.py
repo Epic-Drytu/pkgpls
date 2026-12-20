@@ -112,6 +112,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             "-l{}",
         ),
         (r"RequiredDependencyException: (\w+)", _pillow_dependency),
+        # Ruby gems: rmagick
+        (r"Can't find the (ImageMagick) library", "MagickCore.pc"),
         (rf"error: ({_MODULE}) is not installed or not in path", "{}.pc"),
         (rf"pkg-config --exists ({_MODULE}){_QUOTE}? returned non-zero", "{}.pc"),
         (
@@ -142,13 +144,21 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
 _PROBE = re.compile(rf"checking for ({_HEADER})\.\.\. no")
 # AC_CHECK_LIB: checking for ut_read_xml in -ludunits2... no
 # Function checks look the same, but function names have underscores: pthread_create
-_PROGRAM_PROBE = re.compile(r"checking for ([a-zA-Z0-9+-]+)\.\.\. no")
+# Builds look for a package manager to learn where they run, and do without it
+_PACKAGE_MANAGERS = "brew|port|pacman|apt|apt-get|yum|dnf|zypper|apk|emerge|pkg|nix|xbps-install"
+_PROGRAM_PROBE = re.compile(
+    rf"checking for (?!(?:{_PACKAGE_MANAGERS})\.)([a-zA-Z][a-zA-Z0-9+-]*)\.\.\. no"
+)
 _CONFIG_PROBE = re.compile(rf"checking for ({_CONFIG})\.\.\. no")
-_LIBRARY_PROBE = re.compile(r"checking for \w+ in -l([\w+-]+(?:\.[\w+-]+)*?)\.\.\. no")
+# Ruby's mkmf writes the function with brackets, or no function: checking for -lmysqlclient... no
+_LIBRARY_PROBE = re.compile(
+    r"checking for (?:\w+(?:\(\))? in )?-l([\w+-]+(?:\.[\w+-]+)*?)\.\.\. no"
+)
+_PKG_CONFIG_PROBE = re.compile(rf"checking for pkg-config for ({_MODULE})\.\.\. not found")
 # Anything else that looks like a name. After a slash it is the file that failed to load, not
 # the library it lacks.
 _NAMES = re.compile(
-    rf"(?<![^\s\"'`<]){_HEADER}(?![^\s\"'`>:,])|(?<!\S){_MODULE}\.pc(?!\S)|(?<!\S)-l{_MODULE}(?!\S)"
+    rf"(?<![^\s\"'`<]){_HEADER}(?![^\s\"'`>:,])|(?<!\S){_MODULE}\.pc(?!\S)|(?<!\S)-l{_MODULE}(?<!\.)(?!\S)"
     rf"|(?<!\S)\w+-?_?config(?!\S)|(?<!\S)cmake:{_MODULE}(?!\S)|(?<![\w./+-])(?P<library>{_DOTTED})"
 )
 
@@ -187,6 +197,8 @@ def names_in(text: str) -> list[str]:
     """
     found = errors_in(text, probes=True) + [match[0] for match in _VERSION.finditer(text)]
     if not found:
+        found = logged_errors(text)
+    if not found:
         # A whole build log also names many files that are fine, so plain names are the last resort.
         matches = _NAMES.finditer(text)
         found = [m[0] for m in matches if not m["library"] or _is_library(m["library"])]
@@ -209,11 +221,41 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
     ]
     if not found and probes:
         found = [match[1] for match in _PROBE.finditer(text)]
+        found += [f"{match[1]}.pc" for match in _PKG_CONFIG_PROBE.finditer(text)]
         found += [f"-l{match[1]}" for match in _LIBRARY_PROBE.finditer(text)]
         found += [match[1] for match in _CONFIG_PROBE.finditer(text)]
         found += [f"bin:{match[1]}" for match in _PROGRAM_PROBE.finditer(text)]
     # gsl-config is read as a config program already
     return list(dict.fromkeys(n for n in found if not n.startswith("bin:") or n[4:] not in found))
+
+
+# Ruby's mkmf prints that a check failed and where its log is; what is missing is in the log
+_MKMF_LOG = re.compile(r"(?<!\S)/\S*/mkmf\.log(?!\S)")
+_MKMF_CHECK_END = re.compile(r"^-{20}$", re.MULTILINE)
+MKMF_LOG_READ = 1 << 20
+
+
+def logged_errors(text: str) -> list[str]:
+    """What the mkmf.log files the text points to say is missing.
+
+    A log tells every check, and checks fail that do not matter: only the last one stopped the
+    build. Only regular files are read, and only their end.
+    """
+    found: list[str] = []
+    for name in dict.fromkeys(_MKMF_LOG.findall(text)):
+        path = Path(name)
+        try:
+            if not path.is_file():
+                continue
+            with path.open("rb") as log:
+                log.seek(max(0, path.stat().st_size - MKMF_LOG_READ))
+                tail = log.read().decode(errors="replace")
+        except OSError:
+            continue
+        checks = [check for check in _MKMF_CHECK_END.split(tail) if check.strip()]
+        if checks:
+            found += errors_in(checks[-1], probes=True)
+    return list(dict.fromkeys(found))
 
 
 def _is_library(name: str) -> bool:

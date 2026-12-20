@@ -50,6 +50,8 @@ SIGNS = (
     "Could not run ",
     "Failed to run ",
     "No such file or directory: ",
+    "Can't find the ",
+    "mkmf.log",
 )
 _SIGNS = re.compile("|".join(re.escape(sign) for sign in SIGNS))
 ELSEWHERE = re.compile(r"\b(docker|podman|nerdctl|kubectl|ssh|vagrant|lxc|distrobox|toolbox)\b")
@@ -95,9 +97,9 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     output = _output(payload)[-MAX_OUTPUT_READ:]
     if not might_be_missing(output):
         return None
-    from .survey import errors_in
+    from .survey import errors_in, logged_errors
 
-    names = errors_in(output, probes=event == "PostToolUseFailure")
+    names = errors_in(output, probes=event == "PostToolUseFailure") or logged_errors(output)
     if not names:
         return None
     command = str((payload.get("tool_input") or {}).get("command", ""))

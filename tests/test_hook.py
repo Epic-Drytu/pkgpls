@@ -186,6 +186,18 @@ def test_quick_look_skips_ordinary_output():
     assert hook.might_be_missing(FUSE_ERROR)
 
 
+def test_a_failed_gem_gets_what_its_mkmf_log_lacks(capsys, tmp_path, monkeypatch):
+    write_map(distro.DATA / "ubuntu-24.04.txt.gz", {"pc:libzstd": "libzstd-dev"})
+    log = tmp_path / "mkmf.log"
+    log.write_text("checking for -lgit2\n/usr/bin/ld: cannot find -lzstd: No such file\n")
+    error = (
+        "ERROR: Failed to build gem native extension.\nchecking for -lgit2... *** extconf.rb "
+        f"failed ***\nplease check the mkmf.log which can be found here:\n\n  {log}\n"
+    )
+    context = call(failure(error, "gem install rugged"), capsys)[1]["hookSpecificOutput"]
+    assert "libzstd-dev" in context["additionalContext"]
+
+
 def test_quick_look_sees_errors_in_other_languages():
     assert hook.might_be_missing("bash: linha 1: protoc: comando não encontrado\n")
     assert hook.might_be_missing("error fatal: zlib.h: No existe el archivo o el directorio\n")

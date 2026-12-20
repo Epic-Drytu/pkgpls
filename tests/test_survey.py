@@ -262,8 +262,9 @@ def test_check_uses_the_versions_of_this_machine(tmp_path, capsys, monkeypatch):
         "a" + "." * 100_000 + "h",
         "cannot load library '" + "a-1" * 50_000,
         ("pkg-config" + " " * 19) * 10_000,
+        "/" + "a/" * 50_000 + "mkmf.lo",
     ],
-    ids=["dotted", "loader", "ldd", "header", "pkg-config", "dots", "cffi", "spaces"],
+    ids=["dotted", "loader", "ldd", "header", "pkg-config", "dots", "cffi", "spaces", "mkmf"],
 )
 def test_hostile_logs_take_linear_time(text):
     # A log comes from a build that anybody can write. These took minutes with the first patterns.
@@ -378,6 +379,88 @@ configure: error: Install libtiff-dev or equivalent first (or set PKG_MODULE if 
 def test_reads_r_package_logs():
     assert names_in(UNITS_LOG) == ["-ludunits2"]
     assert names_in(TIFF_LOG) == ["libtiff-4.pc"]
+
+
+# Excerpts of real logs of gem install in a clean Debian 13 (Ruby 3.3, mkmf)
+MKMF_LOGS = [
+    ("checking for rb_absint_size()... yes\nchecking for -lmysqlclient... no\n", ["-lmysqlclient"]),
+    (
+        "checking for -lgnurx... no\nchecking for magic_open() in -lmagic... no\n",
+        ["-lgnurx", "-lmagic"],
+    ),
+    (
+        "checking for pkg-config for icu-i18n... not found\n"
+        "checking for pkg-config for icu-uc... not found\nchecking for -licui18n... no\n",
+        ["icu-i18n.pc", "icu-uc.pc", "-licui18n"],
+    ),
+    (
+        "checking for pkg-config for libidn... not found\nchecking for -lidn... no\n",
+        ["libidn.pc", "-lidn"],
+    ),
+    (
+        "checking for rb_enc_interned_str() in ruby.h... yes\nchecking for zlib.h... no\n",
+        ["zlib.h"],
+    ),
+]
+
+
+@pytest.mark.parametrize(("text", "names"), MKMF_LOGS)
+def test_reads_ruby_gem_logs(text, names):
+    assert names_in(text) == names
+
+
+# rugged 1.9.8 in a clean Debian 13: the output names no library, its mkmf.log does
+RUGGED_MKMF_LOG = """\
+have_library: checking for -lgnurx... -------------------- no
+
+/usr/bin/ld: cannot find -lgnurx: No such file or directory
+--------------------
+
+find_executable: checking for cmake... -------------------- yes
+
+--------------------
+
+[100%] Built target libgit2package
+"x86_64-linux-gnu-gcc -o conftest conftest.c -lgit2 -lssl -lcrypto -lz -lzstd"
+/usr/bin/ld: cannot find -lzstd: No such file or directory
+collect2: error: ld returned 1 exit status
+"""
+
+
+def gem_output(log):
+    return (
+        "checking for -lgit2... *** extconf.rb failed ***\n"
+        "/usr/lib/ruby/3.3.0/mkmf.rb:480:in `try_do': The compiler failed to generate an "
+        "executable file. (RuntimeError)\n"
+        "To see why this extension failed to compile, please check the mkmf.log which can be "
+        f"found here:\n\n  {log}\n"
+    )
+
+
+def test_reads_the_mkmf_log_the_output_points_to(tmp_path):
+    log = tmp_path / "mkmf.log"
+    log.write_text(RUGGED_MKMF_LOG)
+    # Only the check that stopped the build: -lgnurx failed too, and did not matter
+    assert names_in(gem_output(log)) == ["-lzstd"]
+    assert names_in(gem_output(tmp_path / "gone" / "mkmf.log")) == []
+
+
+def test_reads_the_mkmf_log_only_when_the_output_says_nothing(tmp_path):
+    log = tmp_path / "mkmf.log"
+    log.write_text(RUGGED_MKMF_LOG)
+    assert names_in("fatal error: zlib.h: No such file\n" + gem_output(log)) == ["zlib.h"]
+
+
+def test_rmagick_lacks_imagemagick():
+    assert names_in("ERROR: Can't install RMagick 7.3.1.\nCan't find the ImageMagick library") == [
+        "MagickCore.pc"
+    ]
+
+
+def test_a_build_looking_for_a_package_manager_lacks_nothing():
+    # rmagick probes for Homebrew and pacman to know where it runs, then fails on ImageMagick
+    log = "checking for brew... no\nchecking for pacman... no\nERROR: Can't install RMagick\n"
+    assert names_in(log) == []
 
 
 def test_a_header_leads_to_the_module_of_the_same_library():
