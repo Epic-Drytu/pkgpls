@@ -65,6 +65,13 @@ def distros(monkeypatch):
          ["girepository-2.0.pc"]),
         ("ConfigurationError: Could not run curl-config: [Errno 2] No such file", ["curl-config"]),
         ("FileNotFoundError: [Errno 2] No such file or directory: 'gdal-config'", ["gdal-config"]),
+        # A program, not a library (#9)
+        ("bash: protoc: command not found", ["bin:protoc"]),
+        ("/bin/sh: 1: h5cc: not found", ["bin:h5cc"]),
+        ("Failed to run protoc.", ["bin:protoc"]),
+        ("Could not find `dot` executable!", ["bin:dot"]),
+        ("FileNotFoundError: [Errno 2] No such file or directory: 'dot'", ["bin:dot"]),
+        ("checking for h5cc... no\nchecking for h5pcc... no", ["bin:h5cc", "bin:h5pcc"]),
         ("RequiredDependencyException: jpeg", ["jpeglib.h"]),
         ("RequiredDependencyException: zlib", ["zlib.h"]),
         ("error: xmlsec1 is not installed or not in path.", ["xmlsec1.pc"]),
@@ -134,6 +141,9 @@ def test_provider_of_a_symbol_version_is_a_release_that_is_new_enough():
         ("openssl", None),
         ("libcairo.so", "libcairo2"),
         ("libnope.so", None),
+        ("bin:protoc", "protobuf-compiler"),
+        ("gsl-config", "libgsl-dev"),
+        ("bin:nope", None),
     ],
 )
 def test_provider_of_what_a_compiler_asks_for(tmp_path, monkeypatch, name, package):
@@ -143,6 +153,7 @@ def test_provider_of_what_a_compiler_asks_for(tmp_path, monkeypatch, name, packa
     survey._headers.cache_clear()
     modules = {f"pc:{name}": f"{name}-dev" for name in ("openssl", "xrandr", "zlib")}
     modules |= {"libcairo.so.1": "old", "libcairo.so.2": "libcairo2"}
+    modules |= {"bin:protoc": "protobuf-compiler", "bin:gsl-config": "libgsl-dev"}
     assert provider(name, Distro("debian:13", modules)) == package
     survey._headers.cache_clear()
 
@@ -374,3 +385,10 @@ def test_a_header_leads_to_the_module_of_the_same_library():
     from pkgpls.survey import _module_of
 
     assert _module_of("Magick++.h") == "Magick++"
+
+
+def test_shipped_releases_know_their_programs():
+    from pkgpls.distro import find_distro
+
+    assert provider("bin:protoc", find_distro("debian:13")) == "protobuf-compiler"
+    assert provider("bin:dot", find_distro("fedora:44")) == "graphviz"

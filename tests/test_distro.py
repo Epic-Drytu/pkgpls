@@ -184,3 +184,16 @@ def test_a_tampered_map_never_yields_a_shell_word(package):
     assert table.get("libok.so.1") == "libok1"
     assert table.get("libevil.so.1") is None
     assert "libevil.so.1" not in dict(table)
+
+
+def test_programs_are_read_only_when_one_is_asked_for(tmp_path):
+    libraries = write_map(tmp_path / "debian-13.txt.gz", {"libz.so.1": "zlib1g"})
+    programs = write_map(tmp_path / "programs.txt.gz", {"bin:protoc": "protobuf-compiler"})
+    table, _ = distro.read_table(libraries, programs=programs)
+    assert table["libz.so.1"] == "zlib1g"
+    programs.unlink()  # not read yet, and a release without the file has no programs
+    assert table.get("bin:protoc") is None
+    table, _ = distro.read_table(libraries, programs=write_map(programs, {"bin:x": "x"}))
+    assert table.get("bin:x") == "x"
+    assert "bin:protoc" not in table
+    assert list(table) == ["libz.so.1"]

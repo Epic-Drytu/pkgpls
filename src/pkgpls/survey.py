@@ -18,6 +18,7 @@ _LIBRARY = rf"(?<![\w.+-]){_DOTTED}"
 _HEADER = r"[\w./+-]+\.(?:h|hh|hpp|hxx)"
 _MODULE = r"[\w.+-]+"
 _CONFIG = r"[\w.+-]+?[-_]config"  # gsl-config, mysql_config
+_PROGRAM = r"[\w+-]+"
 _QUOTE = "[\"'`\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
 _VERSION = re.compile(r"(?<!\w)(GLIBC|GLIBCXX)_(\d+(?:\.\d+)+)")
 
@@ -95,6 +96,15 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"package configuration file provided by {_QUOTE}?\"?({_MODULE})", "cmake:{}"),
         (rf"Configuration failed because ({_MODULE}) was not found", _r_missing),  # R packages
         (rf"pkg-config knows about ({_MODULE})\.\.\. no", "{}.pc"),  # R and autoconf scripts
+        # A program, not a library: protoc, h5cc, dot
+        (rf"\b(?:ba|da|z)?sh: (?:line )?(?:\d+: )?({_PROGRAM}): (?:command )?not found", "bin:{}"),
+        (rf"Failed to run ({_PROGRAM})\b", "bin:{}"),
+        (rf"Could not find `?({_PROGRAM})`? executable", "bin:{}"),
+        (
+            rf"FileNotFoundError: \[Errno 2\] No such file or directory: "
+            rf"{_QUOTE}({_PROGRAM}){_QUOTE}",
+            "bin:{}",
+        ),
         # setup.py scripts: lxml, Pillow, xmlsec, mysqlclient
         (
             r"lib([\w+-]+)(?= (?:and lib[\w+-]+ )?development packages? (?:is|are) installed)",
@@ -130,6 +140,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
 # only when it names nothing else. Ruby's mkmf writes the same.
 _PROBE = re.compile(rf"checking for ({_HEADER})\.\.\. no")
 # AC_CHECK_LIB: checking for ut_read_xml in -ludunits2... no
+# Function checks look the same, but function names have underscores: pthread_create
+_PROGRAM_PROBE = re.compile(r"checking for ([a-zA-Z0-9+-]+)\.\.\. no")
 _CONFIG_PROBE = re.compile(rf"checking for ({_CONFIG})\.\.\. no")
 _LIBRARY_PROBE = re.compile(r"checking for \w+ in -l([\w+-]+(?:\.[\w+-]+)*?)\.\.\. no")
 # Anything else that looks like a name. After a slash it is the file that failed to load, not
@@ -197,7 +209,9 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
         found = [match[1] for match in _PROBE.finditer(text)]
         found += [f"-l{match[1]}" for match in _LIBRARY_PROBE.finditer(text)]
         found += [match[1] for match in _CONFIG_PROBE.finditer(text)]
-    return list(dict.fromkeys(found))
+        found += [f"bin:{match[1]}" for match in _PROGRAM_PROBE.finditer(text)]
+    # gsl-config is read as a config program already
+    return list(dict.fromkeys(n for n in found if not n.startswith("bin:") or n[4:] not in found))
 
 
 def _is_library(name: str) -> bool:
@@ -220,7 +234,7 @@ def provider(name: str, distro: Distro) -> str | None:
         module = _headers().get(name.lower())
     else:
         module = name.removesuffix(".pc") if name.endswith(".pc") else _module_of(name)
-    return distro.packages.get(f"pc:{module}")
+    return distro.packages.get(f"pc:{module}") or distro.packages.get(f"bin:{name}")
 
 
 @dataclass(frozen=True)

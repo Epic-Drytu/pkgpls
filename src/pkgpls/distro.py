@@ -71,11 +71,16 @@ class UnknownDistro(ValueError):
 class Table(Mapping[str, str]):
     """A map that is searched as text, because parsing it would take far longer."""
 
-    def __init__(self, lines: bytes, valid: re.Pattern[str] = PACKAGE) -> None:
+    def __init__(
+        self, lines: bytes, valid: re.Pattern[str] = PACKAGE, programs: Path | None = None
+    ) -> None:
         self._lines = lines
         self._valid = valid
+        self._programs_path = programs
 
     def __getitem__(self, name: str) -> str:
+        if name.startswith("bin:") and self._programs_path:
+            return self._programs[name]
         key = f"\n{name}\t".encode("utf-8", "surrogateescape")
         start = self._lines.find(key)
         if start < 0 or "\n" in name or "\t" in name:
@@ -95,6 +100,14 @@ class Table(Mapping[str, str]):
             names.append(self._lines[start + 1 : end].decode().partition("\t")[0])
             start = end
         return names
+
+    @cached_property
+    def _programs(self) -> Table:
+        """Three times the size of the rest, so read only when a program is missing."""
+        assert self._programs_path  # noqa: S101
+        if not self._programs_path.exists():
+            return Table(b"\n")
+        return read_table(self._programs_path, self._valid)[0]
 
     @cached_property
     def _all(self) -> dict[str, str]:
@@ -176,14 +189,19 @@ def find_distro(wanted: str) -> Distro:
         if name == candidate_name and (
             not version or version == release or version.startswith(release + ".")
         ):
-            path = DATA / f"{candidate.replace(':', '-')}.txt.gz"
-            return Distro(candidate, *read_table(path))
+            file = f"{candidate.replace(':', '-')}.txt.gz"
+            programs = DATA / "programs" / file
+            return Distro(candidate, *read_table(DATA / file, programs=programs))
     raise UnknownDistro(f"unknown distro {wanted!r}, choose from: {', '.join(supported())}")
 
 
-def read_table(path: Path, valid: re.Pattern[str] = PACKAGE) -> tuple[Table, dict[str, str]]:
+def read_table(
+    path: Path, valid: re.Pattern[str] = PACKAGE, *, programs: Path | None = None
+) -> tuple[Table, dict[str, str]]:
+    """With `programs`, the file of bin: names, read the first time one is looked up."""
     header, _, lines = gzip.decompress(path.read_bytes()).partition(b"\n")
-    return Table(b"\n" + lines, valid), dict(item.split("=") for item in header.decode().split())
+    table = Table(b"\n" + lines, valid, programs)
+    return table, dict(item.split("=") for item in header.decode().split())
 
 
 def _sort_key(distro: str) -> tuple[str, list[int]]:

@@ -48,6 +48,7 @@ SIGNS = (
     "RequiredDependencyException",
     "is not installed",
     "Could not run ",
+    "Failed to run ",
     "No such file or directory: ",
 )
 _SIGNS = re.compile("|".join(re.escape(sign) for sign in SIGNS))

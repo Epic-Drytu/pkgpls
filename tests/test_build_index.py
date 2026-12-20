@@ -62,7 +62,7 @@ def test_fedora_reads_64bit_unversioned_provides_only():
 
 
 def test_alpine_reads_so_provides():
-    index = "P:libpq\nV:1\np:so:libpq.so.5=5.19 cmd:x=1\n\nP:nolibs\nV:1\n\n"
+    index = "P:libpq\nV:1\np:so:libpq.so.5=5.19 py3.12:x=1\n\nP:nolibs\nV:1\n\n"
     assert set(bi.parse_apk(tgz({"APKINDEX": index}))) == {("libpq.so.5", "libpq")}
 
 
@@ -70,7 +70,7 @@ def test_wolfi_counts_only_the_latest_build_of_a_package():
     index = (
         "P:libssl3\nV:3.0-r0\nt:1\np:so:libold.so.1=1\n\n"
         "P:glibc\nV:2.43-r1\nt:5\np:so-ver:libc.so.6=2.43\n\n"
-        "P:libssl3\nV:3.5-r0\nt:9\np:so-ver:libssl.so.3=3.5 cmd:x=1\n\n"
+        "P:libssl3\nV:3.5-r0\nt:9\np:so-ver:libssl.so.3=3.5 py3.12:x=1\n\n"
     )
     assert set(bi.parse_apk(tgz({"APKINDEX": index}))) == {
         ("libssl.so.3", "libssl3"), ("libc.so.6", "glibc"), ("GLIBC_2.43", "glibc"),
@@ -170,7 +170,7 @@ def test_pkg_config_modules_come_from_every_kind_of_index(monkeypatch):
       <format><rpm:provides><rpm:entry name="pkgconfig(cairo)"/></rpm:provides></format>
       </package></metadata>"""
     assert set(bi.parse_rpm(io.BytesIO(xml.encode()))) == {("pc:cairo", "cairo-devel")}
-    index = "P:cairo-dev\nV:1\np:pc:cairo=1.18 cmd:x=1\n\n"
+    index = "P:cairo-dev\nV:1\np:pc:cairo=1.18 py3.12:x=1\n\n"
     assert set(bi.parse_apk(tgz({"APKINDEX": index}))) == {("pc:cairo", "cairo-dev")}
     files = {"c-1-1/desc": "%NAME%\ncairo\n", "c-1-1/files": "usr/lib/pkgconfig/cairo.pc\n"}
     assert set(bi.parse_arch(tgz(files))) == {("pc:cairo", "cairo")}
@@ -283,3 +283,31 @@ def test_shipped_maps_avoid_packages_that_make_apt_remove_others(path):
         assert index["libomp.so.5"] == "libomp5"
     if path.name.startswith("ubuntu"):
         assert index["libappindicator3.so.1"] == "libayatana-appindicator3-1"
+
+
+def test_programs_come_from_every_index_that_lists_them(monkeypatch):
+    contents = "usr/bin/protoc  devel/protobuf-compiler\nbin/dot  graphics/graphviz\n"
+    assert {p for p in bi.parse_debian(gz(contents)) if p[0].startswith("bin:")} == {
+        ("bin:protoc", "protobuf-compiler"),
+        ("bin:dot", "graphviz"),
+    }
+    xml = """<metadata xmlns="http://linux.duke.edu/metadata/common"
+      xmlns:rpm="http://linux.duke.edu/metadata/rpm"><package type="rpm">
+      <name>protobuf-compiler</name><format><file>/usr/bin/protoc</file>
+      <file type="dir">/usr/bin/x</file></format>
+      </package></metadata>"""
+    assert set(bi.parse_rpm(io.BytesIO(xml.encode()))) == {("bin:protoc", "protobuf-compiler")}
+    index = "P:protoc\nV:1\np:cmd:protoc=29 so:libprotoc.so.29=0\n\n"
+    assert ("bin:protoc", "protoc") in set(bi.parse_apk(tgz({"APKINDEX": index})))
+    files = {"p-1-1/desc": "%NAME%\nprotobuf\n", "p-1-1/files": "usr/bin/protoc\nusr/bin/\n"}
+    assert set(bi.parse_arch(tgz(files))) == {("bin:protoc", "protobuf")}
+
+
+def test_a_program_goes_to_the_package_named_after_it():
+    pairs = [("bin:dot", "graphviz-docs-tools"), ("bin:dot", "graphviz")]
+    assert bi.build(pairs, {})["bin:dot"] == "graphviz"
+
+
+def test_a_program_with_so_in_its_name_is_not_a_library():
+    pairs = [("bin:dict.sort", "dict-tools"), ("bin:dict.sort", "dict")]
+    assert bi.build(pairs, {})["bin:dict.sort"] == "dict"

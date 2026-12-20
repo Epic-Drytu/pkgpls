@@ -89,6 +89,8 @@ _CMAKE = re.compile(
 _LINK = re.compile(r"usr/lib/(?:x86_64-linux-gnu/)?lib([^/\s]+)\.so")
 # Programs that build scripts call to find a library: gsl-config, mysql_config
 _CONFIG = re.compile(r"usr/bin/([\w.+-]+[-_]config)")
+# Programs, as bin:protoc. Debian still lists some under /bin.
+_PROGRAM = re.compile(r"(?:usr/)?s?bin/([^/\s]+)")
 # Header packages that every distro has, but that come without a pkg-config module.
 PSEUDO_MODULES = {"libc6-dev": "libc", "linux-libc-dev": "linux"}
 _WHEEL_LIBRARY = re.compile(r"\.so(?:\.\d+)*$")
@@ -103,10 +105,12 @@ def parse_debian(source: IO[bytes]) -> Pairs:
                 library, owners = match.groups()
             else:
                 path, _, owners = line.strip().rpartition(" ")
-                module = _PC_FILE.fullmatch(path.strip())
-                if not module:
+                if module := _PC_FILE.fullmatch(path.strip()):
+                    library = f"pc:{module[1]}"
+                elif program := _PROGRAM.fullmatch(path.strip()):
+                    library = f"bin:{program[1]}"
+                else:
                     continue
-                library = f"pc:{module[1]}"
             for owner in owners.split(","):
                 package = owner.rsplit("/", 1)[-1]
                 if not (library.endswith(".so") and package.endswith("-dev")):
@@ -132,6 +136,10 @@ def parse_rpm(source: IO[bytes]) -> Pairs:
                 yield match[1], name
             elif module:
                 yield f"pc:{module[1]}", name
+        for file in package.iterfind(f"{common}format/{common}file"):
+            program = None if file.get("type") else _PROGRAM.fullmatch((file.text or "")[1:])
+            if program:
+                yield f"bin:{program[1]}", name
         package.clear()
 
 
@@ -157,6 +165,8 @@ def parse_apk(source: IO[bytes]) -> Pairs:
                 yield name, package
             elif kind == "pc":
                 yield provide.split("=", 1)[0], package
+            elif kind == "cmd":
+                yield f"bin:{name}", package
 
 
 def parse_xbps(source: IO[bytes]) -> Pairs:
@@ -192,6 +202,8 @@ def parse_arch(source: IO[bytes]) -> Pairs:
                 libraries[directory] += [match[1] for match in matches if match]
                 modules = map(_PC_FILE.fullmatch, lines)
                 libraries[directory] += [f"pc:{match[1]}" for match in modules if match]
+                programs = map(_PROGRAM.fullmatch, lines)
+                libraries[directory] += [f"bin:{match[1]}" for match in programs if match]
     for directory, found in libraries.items():
         for library in found:
             yield library, names[directory]
@@ -298,7 +310,10 @@ def _main_module(package: str, modules: Iterable[str]) -> str:
 def _rank(library: str, package: str) -> tuple[bool, bool, bool, int, str, list[int]]:
     """Order candidate packages, most likely to be the library's own package first."""
     package = package.partition("@")[0]
-    stem, _, version = library.removeprefix("pc:").partition(".so")
+    if library.startswith("bin:"):
+        stem, version = library[4:], ""
+    else:
+        stem, _, version = library.removeprefix("pc:").partition(".so")
     expected = re.sub(r"[^a-z0-9]", "", (stem + version.split(".")[1] if version else stem).lower())
     plain = re.sub(r"[^a-z0-9]", "", package.lower())
     return (
@@ -427,10 +442,17 @@ def main() -> None:
             own = own | entries | {"fallback": own["fallback"] | entries.get("fallback", {})}
         index = build(read_pairs(distro), fallbacks=own.pop("fallback"), overrides=own)
         versions, packages = split_versions(index, distro.get("versions", {}))
-        ensure_plausible(name, packages)
         path = DATA / f"{name.replace(':', '-')}.txt.gz"
+        programs = {key: package for key, package in packages.items() if key.startswith("bin:")}
+        packages = {key: package for key, package in packages.items() if key not in programs}
+        ensure_plausible(name, packages)
         write(path, versions, packages)
-        print(f"{name}: {len(packages)} libraries, {versions}, {path.stat().st_size // 1024} KiB")
+        (DATA / "programs").mkdir(exist_ok=True)
+        write(DATA / "programs" / path.name, {}, programs)
+        size = path.stat().st_size // 1024
+        print(
+            f"{name}: {len(packages)} libraries, {len(programs)} programs, {versions}, {size} KiB"
+        )
 
 
 def wheel_libraries(name: str) -> list[str]:
