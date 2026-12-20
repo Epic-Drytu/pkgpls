@@ -18,6 +18,7 @@ from .scan import parse_version
 
 DATA = Path(__file__).parent / "data"
 HEADERS = Path(__file__).parent / "headers.txt.gz"
+_NUMBERED = re.compile(r"\d{1,9}(?:\.\d{1,9}){0,5}")  # the version after .so. in libclang.so.21.1
 
 # Words in braces are for unattended use. With -y alone, apt removes conflicting packages.
 _INSTALL = {
@@ -154,8 +155,9 @@ class Distro:
         versions = [
             library.removeprefix(prefix) for library in self.packages if library.startswith(prefix)
         ]
-        numbers = [int(version) for version in versions if version.isdecimal()]
-        return f"{prefix}{max(numbers)}" if numbers else None
+        numbered = [version for version in versions if _NUMBERED.fullmatch(version)]
+        newest = max(numbered, key=lambda v: [int(part) for part in v.split(".")], default=None)
+        return f"{prefix}{newest}" if newest else None
 
     def install_command(self, packages: Iterable[str], *, unattended: bool) -> str:
         """Without `unattended` the package manager asks first. Packages can be name@repository."""

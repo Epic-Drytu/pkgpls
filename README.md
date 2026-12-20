@@ -479,6 +479,15 @@ It was compared with the systems themselves:
   `pkgpls` now reads. It also named `pacman` when rmagick looked for a package manager; a build
   that looks for one lacks nothing, and that is read right too.
   [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/gem-source.sh) runs in Docker.
+- **Rust crates on Debian 13**: 12 crates that link system libraries (openssl-sys, alsa-sys,
+  libudev-sys, libdbus-sys, mysqlclient-sys, glib-sys, gtk-sys, clang-sys...), built with cargo the
+  same way. 4 build with nothing added. Of the 7 that need a system library, all 7 build after one
+  install, where the first run took up to three rounds and missed two: when pkg-config itself is
+  missing, the library it was asked for is now named in the same answer; mysqlclient-sys and
+  clang-sys (what bindgen uses to find libclang) are read; and on Debian and Ubuntu `libclang.so`
+  gives libclang-dev. gtk-sys got the right packages, but GTK pulls in dbus, which the test box
+  can't install, so it is not counted.
+  [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/cargo-source.sh) runs in Docker.
 - **R packages on Debian 13**: 25 CRAN packages that need system libraries (xml2, curl, ragg,
   magick, units, gsl...), installed from source in a clean image as an agent would:
   install, let `pkgpls` read the failure, install what it names, try again. All 25 build and load,

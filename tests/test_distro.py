@@ -59,6 +59,14 @@ def test_a_library_asked_for_without_a_version_is_the_newest():
     assert found.library_named("libusb.so.3") is None and found.library_named("us") is None
 
 
+def test_the_newest_counts_versions_with_dots():
+    # Fedora's clang-libs ships libclang.so.21.1 beside compat packages with libclang.so.17
+    names = {"libclang.so.17": "clang17-libs", "libclang.so.21.1": "clang-libs"}
+    assert Distro("fedora:44", names).library_named("clang") == "libclang.so.21.1"
+    names = {"libclang.so.9.1": "old", "libclang.so.10": "new", "libclang.so.10.x": "odd"}
+    assert Distro("fedora:44", names).library_named("clang") == "libclang.so.10"
+
+
 def test_packages_from_repositories_that_are_not_enabled():
     nine, eight = Distro("rhel:9", {}), Distro("rhel:8", {})
     assert nine.install_command(["b@CRB", "a"], unattended=True) == (

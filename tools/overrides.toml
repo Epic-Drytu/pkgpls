@@ -3,6 +3,9 @@
 # modules that some releases have without saying so in their index, and the three that are not real.
 
 [debian]
+# libclang.so lives in /usr/lib/llvm-N/lib, out of the index's sight. libclang-dev follows the
+# default LLVM, and is what clang-sys and bindgen look for.
+"libclang.so" = "libclang-dev"
 # MIT and Heimdal both ship these modules. Heimdal keeps its headers in include/heimdal, where
 # compilers don't look, so gssapi/gssapi.h stays missing (the npm kerberos package, for one).
 "pc:krb5-gssapi" = "libkrb5-dev"
@@ -22,6 +25,9 @@
 "libomp.so.5" = "libomp5"
 
 [ubuntu]
+# libclang.so lives in /usr/lib/llvm-N/lib, out of the index's sight. libclang-dev follows the
+# default LLVM, and is what clang-sys and bindgen look for.
+"libclang.so" = "libclang-dev"
 # MIT and Heimdal both ship these modules. Heimdal keeps its headers in include/heimdal, where
 # compilers don't look, so gssapi/gssapi.h stays missing (the npm kerberos package, for one).
 "pc:krb5-gssapi" = "libkrb5-dev"

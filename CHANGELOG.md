@@ -30,6 +30,15 @@
   is read first: from the command line, the MCP server and the Claude Code hook. Only regular
   files are read, and only their last megabyte. Measured on 11 gems in a clean Debian 13: all 11
   build, up from 6 ([tests/e2e/gem-source.sh](tests/e2e/gem-source.sh)).
+- Reads Rust build scripts better. When pkg-config itself is missing, the module it was asked
+  for is named too (`pkg-config --libs --cflags alsa` gives pkg-config and libasound2-dev at
+  once). mysqlclient-sys's `Did not find a compatible version of libmysqlclient` and clang-sys's
+  (and bindgen's) `couldn't find any valid shared libraries matching: ['libclang.so'` are read,
+  and on Debian and Ubuntu `libclang.so` gives libclang-dev. Measured with cargo on 12 crates in
+  a clean Debian 13: the 7 that need a system library all build after one install
+  ([tests/e2e/cargo-source.sh](tests/e2e/cargo-source.sh)).
+- A library asked for without a version is the newest one even when its version has dots:
+  `libclang.so` gives Fedora's clang-libs (libclang.so.21.1), not the clang17-libs compat package.
 - `checking for brew... no` and other package managers a build looks for are not missing
   programs, and `-lgit2...` is not a library name.
 - A log that is not UTF-8 (from a Latin-1 machine, or with binary in it) is read, where it

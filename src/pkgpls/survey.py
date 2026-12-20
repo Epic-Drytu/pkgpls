@@ -120,6 +120,11 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             r"Could not find (?:directory of )?(OpenSSL) (?:installation|via pkg-config)",
             "openssl.pc",
         ),
+        # Rust's pkg-config crate, when pkg-config itself is missing, and mysqlclient-sys
+        (rf"Could not run `[^`\n]{{0,120}}?pkg-config (?:--[\w-]+ )+({_MODULE})", "{}.pc"),
+        (r"Did not find a compatible version of lib(mysqlclient)\b", "{}.pc"),
+        # clang-sys, and bindgen through it, looking for libclang
+        (r"valid shared libraries matching: \[(?:'|\\?\")(lib[\w+-]+\.so)\b", "{}"),
         # pkg-config itself, as Rust's build scripts, Meson and configure scripts miss it
         (
             r"(pkg-config)(?:`?\s{1,20}(?:command\s{1,20})?could\s{1,20}not\s{1,20}be\s{1,20}found"

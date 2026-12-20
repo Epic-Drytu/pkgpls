@@ -51,6 +51,8 @@ SIGNS = (
     "Failed to run ",
     "No such file or directory: ",
     "Can't find the ",
+    "Did not find a compatible version",
+    "valid shared libraries matching",
     "mkmf.log",
 )
 _SIGNS = re.compile("|".join(re.escape(sign) for sign in SIGNS))

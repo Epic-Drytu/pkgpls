@@ -283,6 +283,7 @@ def test_shipped_maps_avoid_packages_that_make_apt_remove_others(path):
         assert index["libomp.so.5"] == "libomp5"
         # MIT, as projects expect: Heimdal keeps its headers where compilers don't look
         assert index["pc:krb5-gssapi"] == index["pc:kadm-client"] == "libkrb5-dev"
+        assert index["libclang.so"] == "libclang-dev"
     if path.name.startswith("ubuntu"):
         assert index["libappindicator3.so.1"] == "libayatana-appindicator3-1"
 

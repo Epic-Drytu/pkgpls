@@ -94,6 +94,25 @@ def distros(monkeypatch):
         ("Could not find directory of OpenSSL installation, and this", ["openssl.pc"]),
         ("unfortunately `pkg-config`\n  could not be found. If", ["pkg-config"]),
         ("./configure: line 9: pkg-config: command not found", ["pkg-config"]),
+        # Rust's pkg-config crate names the module it wanted when pkg-config itself is missing
+        (
+            "Could not run `PKG_CONFIG_ALLOW_SYSTEM_LIBS=1 PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 "
+            "pkg-config --libs --cflags alsa`\nThe pkg-config command could not be found.",
+            ["alsa.pc", "pkg-config"],
+        ),
+        (
+            "Could not run `PKG_CONFIG_ALLOW_SYSTEM_CFLAGS=1 pkg-config --libs --cflags dbus-1 "
+            "'dbus-1 >= 1.6'`\nThe pkg-config command could not be found.",
+            ["dbus-1.pc", "pkg-config"],
+        ),
+        # clang-sys, and bindgen through it, looking for libclang at run time
+        (
+            'Unable to find libclang: "couldn\'t find any valid shared libraries matching: '
+            "['libclang.so', 'libclang-*.so', 'libclang.so.*', 'libclang-*.so.*'], set the",
+            ["libclang.so"],
+        ),
+        # mysqlclient-sys swallows what pkg-config said
+        ("Did not find a compatible version of libmysqlclient.", ["mysqlclient.pc"]),
         ("Did not find pkg-config by name 'pkg-config'", ["pkg-config"]),
         ("OSError: cannot load library 'gobject-2.0-0': gobject-2.0-0", ["libgobject-2.0.so.0"]),
         ("cannot load library 'libcairo.so.2': libcairo.so.2: cannot", ["libcairo.so.2"]),
@@ -443,6 +462,11 @@ def test_reads_the_mkmf_log_the_output_points_to(tmp_path):
     # Only the check that stopped the build: -lgnurx failed too, and did not matter
     assert names_in(gem_output(log)) == ["-lzstd"]
     assert names_in(gem_output(tmp_path / "gone" / "mkmf.log")) == []
+
+
+def test_libclang_is_an_error_not_only_a_name():
+    text = "couldn't find any valid shared libraries matching: ['libclang.so', 'libclang-*.so']"
+    assert survey.errors_in(text, probes=False) == ["libclang.so"]
 
 
 def test_the_check_that_stopped_the_build_comes_first(tmp_path):
