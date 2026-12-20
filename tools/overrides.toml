@@ -3,6 +3,10 @@
 # modules that some releases have without saying so in their index, and the three that are not real.
 
 [debian]
+# MIT and Heimdal both ship these modules. Heimdal keeps its headers in include/heimdal, where
+# compilers don't look, so gssapi/gssapi.h stays missing (the npm kerberos package, for one).
+"pc:krb5-gssapi" = "libkrb5-dev"
+"pc:kadm-client" = "libkrb5-dev"
 # The names everybody knows. The index has a package behind the first, and three variants of the second.
 "pc:python3" = "python3-dev"
 "pc:libcurl" = "libcurl4-openssl-dev"
@@ -18,6 +22,10 @@
 "libomp.so.5" = "libomp5"
 
 [ubuntu]
+# MIT and Heimdal both ship these modules. Heimdal keeps its headers in include/heimdal, where
+# compilers don't look, so gssapi/gssapi.h stays missing (the npm kerberos package, for one).
+"pc:krb5-gssapi" = "libkrb5-dev"
+"pc:kadm-client" = "libkrb5-dev"
 # The names everybody knows. The index has a package behind the first, and three variants of the second.
 "pc:python3" = "python3-dev"
 "pc:libcurl" = "libcurl4-openssl-dev"

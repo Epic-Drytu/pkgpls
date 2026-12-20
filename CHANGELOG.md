@@ -20,6 +20,10 @@
   (`Dependency "cairo" not found (tried pkg-config)`, `is required but not found`), lxml, Pillow,
   xmlsec, mysqlclient and pycurl. Measured with pip on 15 PyPI packages in a clean Debian 13:
   14 build, up from 5 ([tests/e2e/pip-source.sh](tests/e2e/pip-source.sh)).
+- Measured with npm on 12 packages with native code in a clean Debian 13: 10 build; the other two
+  need a newer curl and a fix for GCC 14 ([tests/e2e/npm-source.sh](tests/e2e/npm-source.sh)).
+  On Debian and Ubuntu, `gssapi/gssapi.h` (the `krb5-gssapi` module) now gives libkrb5-dev, MIT
+  Kerberos, not heimdal-dev, which keeps its headers where compilers don't look.
 - Any missing `*-config` program is read, and 91 of them lead to a package (gsl-config,
   gdal-config, geos-config, krb5-config, sdl2-config, mysql_config...), mapped from Debian's file
   index.

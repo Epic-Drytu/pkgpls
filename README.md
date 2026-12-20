@@ -465,6 +465,12 @@ It was compared with the systems themselves:
   wordings that Meson and setup.py scripts use, and a missing program (`dot`), all read now.
   M2Crypto's log does not say what is missing.
   [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/pip-source.sh) runs in Docker.
+- **npm on Debian 13**: 12 npm packages with native code built from source (canvas, libpq, odbc,
+  keytar, kerberos, gl, node-rdkafka...), installed the same way. 10 build. The two others don't
+  lack a package: node-libcurl needs a newer curl than Debian 13 has, and robotjs doesn't compile
+  with GCC 14. The run found a wrong answer, fixed now: on Debian and Ubuntu `gssapi/gssapi.h`
+  led to Heimdal, whose headers compilers don't find, in place of MIT Kerberos.
+  [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/npm-source.sh) runs in Docker.
 - **R packages on Debian 13**: 25 CRAN packages that need system libraries (xml2, curl, ragg,
   magick, units, gsl...), installed from source in a clean image as an agent would:
   install, let `pkgpls` read the failure, install what it names, try again. All 25 build and load,
