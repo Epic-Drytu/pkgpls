@@ -101,6 +101,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         # A program, not a library: protoc, h5cc, dot
         (rf"\b(?:ba|da|z)?sh: (?:\w+ )?(?:\d+: )?({_PROGRAM}): (?:command )?not found", "bin:{}"),
         (rf"Failed to run ({_PROGRAM})\b", "bin:{}"),
+        (rf'exec: "({_PROGRAM})": executable file not found in \$PATH', "bin:{}"),  # Go
         (rf"Could not find `?({_PROGRAM})`? executable", "bin:{}"),
         (
             rf"FileNotFoundError: \[Errno 2\] No such file or directory: "

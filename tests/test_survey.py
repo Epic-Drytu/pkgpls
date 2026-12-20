@@ -555,3 +555,21 @@ def test_a_symbol_version_gets_advice_never_an_install_command(capsys, version, 
     assert advice in out and "apt-get install" not in out
     cli.main(["find", old, "--distro", "debian:13"])  # one the release has
     assert "apt-get install" not in capsys.readouterr().out
+
+
+def test_go_names_the_program_it_could_not_run():
+    # cgo runs pkg-config; os/exec says so the same way for any program
+    log = 'github.com/pebbe/zmq4: exec: "pkg-config": executable file not found in $PATH'
+    assert survey.errors_in(log, probes=False) == ["bin:pkg-config"]
+    assert survey.errors_in('exec: "ffmpeg": executable file not found in $PATH', probes=False) == [
+        "bin:ffmpeg"
+    ]
+
+
+def test_mysqlclient_on_alpine_is_the_mariadb_connector():
+    # Alpine has no mysqlclient.pc; mysqlclient-sys and Python's mysqlclient also accept the
+    # connector's mysql_config, as Debian's libmariadb-dev-compat provides the module itself
+    from pkgpls.distro import find_distro
+
+    for release in ("alpine:3.24", "alpine:3.25"):
+        assert provider("mysqlclient.pc", find_distro(release)) == "mariadb-connector-c-dev"

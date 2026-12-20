@@ -1,16 +1,33 @@
 #!/bin/sh
 # Rust crates that link system libraries (the -sys crates), built as an agent with pkgpls
 # would: cargo build, let pkgpls read the failure, install what it names, try again.
-# Run as root in a throwaway Debian with this repository at /src:
+# Run as root in a throwaway Debian, Fedora or Alpine with this repository at /src:
 #   docker run --rm -v "$PWD:/src:ro" debian:13 sh /src/tests/e2e/cargo-source.sh
+#   docker run --rm -v "$PWD:/src:ro" fedora:45 sh /src/tests/e2e/cargo-source.sh
+#   docker run --rm -v "$PWD:/src:ro" alpine:3.25 sh /src/tests/e2e/cargo-source.sh
 # Prints one line per crate: OK and the rounds it took, or where it stopped.
 set -u
 logs=${LOGS:-/tmp} # where the log of every failed round is kept
 crates=${CRATES:-"openssl-sys alsa-sys libudev-sys libdbus-sys pq-sys mysqlclient-sys
 glib-sys gtk-sys libsqlite3-sys libusb1-sys yeslogic-fontconfig-sys clang-sys"}
-apt-get update -q >/dev/null
-apt-get install -qy --no-install-recommends cargo python3 ca-certificates >/dev/null
-dpkg-query -W -f '${Package}\n' | sort >/tmp/baseline
+if command -v apt-get >/dev/null; then
+    apt-get update -q >/dev/null
+    install() { apt-get install -qy --no-install-recommends "$@" >/dev/null 2>&1; }
+    installed() { dpkg-query -W -f '${Package}\n' | sort; }
+    purge() { apt-get purge -qy "$@" >/dev/null 2>&1; }
+    install cargo python3 ca-certificates
+elif command -v dnf >/dev/null; then
+    install() { dnf install -qy --setopt=install_weak_deps=False "$@" >/dev/null 2>&1; }
+    installed() { rpm -qa --qf '%{NAME}\n' | sort -u; }
+    purge() { dnf remove -qy "$@" >/dev/null 2>&1; }
+    install cargo gcc python3
+else
+    install() { apk add -q "$@" >/dev/null 2>&1; }
+    installed() { apk info -q | sort; }
+    purge() { apk del -q "$@" >/dev/null 2>&1; }
+    install cargo build-base python3
+fi
+installed >/tmp/baseline
 pkgpls() { PYTHONPATH=/src/src python3 -m pkgpls "$@"; }
 export CARGO_TARGET_DIR=/tmp/target # the crates they share (cc, pkg-config) build once
 for c in $crates; do
@@ -31,12 +48,11 @@ for c in $crates; do
         [ -z "$new" ] && status="no answer, round $round" && break
         got="$got$new"
         # shellcheck disable=SC2086
-        apt-get install -qy --no-install-recommends $new >/dev/null 2>&1 ||
-            { status="apt refused:$new" && break; }
+        install $new || { status="install refused:$new" && break; }
     done
     echo "$c ${status:-gave up} |$got"
     # Back to the same system for the next crate: remove every package added
-    added=$(dpkg-query -W -f '${Package}\n' | sort | comm -13 /tmp/baseline -)
+    added=$(installed | comm -13 /tmp/baseline -)
     # shellcheck disable=SC2086
-    [ -n "$added" ] && apt-get purge -qy $added >/dev/null 2>&1
+    [ -n "$added" ] && purge $added
 done

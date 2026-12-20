@@ -522,9 +522,24 @@ It was compared with the systems themselves:
   install, where the first run took up to three rounds and missed two: when pkg-config itself is
   missing, the library it was asked for is now named in the same answer; mysqlclient-sys and
   clang-sys (what bindgen uses to find libclang) are read; and on Debian and Ubuntu `libclang.so`
-  gives libclang-dev. gtk-sys got the right packages, but GTK pulls in dbus, which the test box
-  can't install, so it is not counted.
+  gives libclang-dev. gtk-sys builds too, in three rounds (pango, gdk-pixbuf, gtk), once the
+  test box could install dbus: all 12 build.
   [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/cargo-source.sh) runs in Docker.
+- **Rust crates on Fedora 45 and Alpine 3.25**: the same 12 crates, in clean images, where the
+  package names differ the most (`openssl-devel`, `alsa-lib-devel`; `openssl-dev`, `eudev-dev`).
+  All 12 build on both. gtk-sys takes 5 rounds on Fedora, one library at a time (glib2, gdk-pixbuf2,
+  atk, pango, gtk3), because cargo stops at the first `-sys` crate that fails. On Alpine
+  mysqlclient-sys first got no answer: Alpine has no `mysqlclient.pc`, and its MariaDB
+  connector's `mysql_config` is what the crate finds instead, so that is now the answer there.
+- **Go packages with cgo on Debian 13**: 15 packages that call C (gopacket/pcap, go-sqlite3,
+  glfw, go-sdl2, portaudio, zmq4, libseccomp, pam, gpgme, grocksdb, govips, imagick,
+  confluent-kafka-go, go-gst, gotk3), built with `go build` the same way. 12 build. In the first
+  run only 3 did: Go says `exec: "pkg-config": executable file not found in $PATH` when
+  pkg-config is missing, which was not read, so the 9 that use it got no answer. The other 3 got
+  the right packages and still cannot build, for reasons no package fixes: grocksdb wants RocksDB
+  10 and confluent-kafka-go librdkafka 2.16, where Debian 13 has 9.10 and 2.8, and gotk3 fails in
+  its own Go code. glfw takes 7 rounds: the compiler stops at the first missing X11 header.
+  [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/go-source.sh) runs in Docker.
 - **R packages on Debian 13**: 25 CRAN packages that need system libraries (xml2, curl, ragg,
   magick, units, gsl...), installed from source in a clean image as an agent would:
   install, let `pkgpls` read the failure, install what it names, try again. All 25 build and load,
@@ -607,11 +622,11 @@ Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/p
 - **0.5.1:** build errors of R, Python, npm, Ruby and Rust packages, measured in clean images
   ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)); CXXABI and GCC
   symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)).
-- **0.6:** Go with cgo ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11)); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)); maps
+- **0.6:** Go with cgo ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11), done); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10), done); maps
   refreshed every week again.
 - **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 
-New here? [#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1) and [#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10) are small first PRs. Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).
+New here? [#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1) is a small first PR. Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).
 
 ## Contributing
 

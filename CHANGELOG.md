@@ -2,6 +2,15 @@
 
 ## 0.5.1 (2026-12-20)
 
+- Rust crates on Fedora 45 and Alpine 3.25 ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)):
+  all 12 of `tests/e2e/cargo-source.sh` build on both, and the script now runs on Debian,
+  Fedora and Alpine. On Alpine, `mysqlclient.pc` gives `mariadb-connector-c-dev`, whose
+  `mysql_config` mysqlclient-sys and Python's mysqlclient use.
+- Go with cgo ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11)). Go's own error for
+  a missing program, `exec: "pkg-config": executable file not found in $PATH`, is read: cgo runs
+  pkg-config, and without it 9 of 15 packages got no answer. Now 12 of the 15 build in a clean
+  Debian 13 (`tests/e2e/go-source.sh`); the other 3 need newer RocksDB or librdkafka than
+  Debian has, or fail in their own code.
 - `CXXABI` and `GCC` symbol versions are compared too, besides GLIBC and GLIBCXX
   ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)). A program built with a newer
   GCC can need `CXXABI_1.3.15` from libstdc++ or `GCC_14.0.0` from libgcc_s: `scan`, `check` and

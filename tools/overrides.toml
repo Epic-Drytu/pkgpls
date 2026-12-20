@@ -70,6 +70,9 @@
 "libvulkan.so.1" = "vulkan-loader"
 
 [alpine.fallback]
+# No mysqlclient.pc: the connector's mysql_config is what mysqlclient-sys and Python's
+# mysqlclient use instead.
+"pc:mysqlclient" = "mariadb-connector-c-dev"
 "pc:pkg-config" = "pkgconf"
 "pc:boost" = "boost-dev"
 "pc:libc" = "musl-dev"
