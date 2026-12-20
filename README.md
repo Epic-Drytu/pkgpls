@@ -460,17 +460,16 @@ It was compared with the systems themselves:
 - **pip on Debian 13**: 15 PyPI packages built from source that need system libraries (psycopg2,
   mysqlclient, pycairo, PyGObject, lxml, Pillow, pycurl, python-ldap, xmlsec...), installed as an
   agent would: `pip install`, let `pkgpls` read the failure, install what it names, try again.
-  13 build, most on the second try. The first run gave 5: the other failures showed eight
-  wordings that Meson and setup.py scripts use, read now. pygraphviz lacks the `dot` program
-  ([#9](https://github.com/lucas-gonzales-dev/pkgpls/issues/9)); M2Crypto's log does not say what
-  is missing.
+  14 build, most on the second try. The first run gave 5: the other failures showed eight
+  wordings that Meson and setup.py scripts use, and a missing program (`dot`), all read now.
+  M2Crypto's log does not say what is missing.
   [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/pip-source.sh) runs in Docker.
 - **R packages on Debian 13**: 25 CRAN packages that need system libraries (xml2, curl, ragg,
   magick, units, gsl...), installed from source in a clean image as an agent would:
-  install, let `pkgpls` read the failure, install what it names, try again. 23 build and load,
-  almost all on the second try. The other two lack a program, not a library (`protoc`, `h5cc`):
-  [#9](https://github.com/lucas-gonzales-dev/pkgpls/issues/9). Posit's
-  [system requirements](https://packagemanager.posit.co) answer all 25 before the first try, but
+  install, let `pkgpls` read the failure, install what it names, try again. All 25 build and load,
+  almost all on the second try; protolite and hdf5r on the third, as they lack a program too
+  (`protoc`, `h5cc`). For hdf5r it also names `gawk`, which configure looks for but does not need.
+  Posit's [system requirements](https://packagemanager.posit.co) answer all 25 before the first try, but
   only for R and only by package name; `pkgpls` reads the error, on 22 releases, offline.
   [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/r-packages.sh) runs in Docker.
 - **Python built from source on Debian 13, Fedora 44 and Alpine 3.25**, as pyenv and asdf build it:

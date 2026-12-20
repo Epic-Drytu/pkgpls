@@ -1,15 +1,20 @@
 # Changelog
 
-## 0.5.1 (2026-12-19)
+## 0.5.1 (2026-12-20)
 
+- Names the package for a missing program, as a multi-distro command-not-found:
+  `bash: protoc: command not found` gives protobuf-compiler on Debian and Fedora, protoc on
+  Alpine, protobuf on Arch. Programs come from the same indexes as libraries, for 21 releases
+  (Void's index has no file lists), and are read only when a program is missing, so library
+  lookups stay as fast ([#9](https://github.com/lucas-gonzales-dev/pkgpls/issues/9)).
 - Reads the failures of R packages built from source: a missing library file
   (`Configuration failed because libudunits2.so was not found`), `pkg-config knows about X... no`
   and autoconf's `checking for f in -lX... no`. Measured on 25 CRAN packages in a clean Debian 13:
-  23 build and load ([tests/e2e/r-packages.sh](tests/e2e/r-packages.sh)).
+  all 25 build and load ([tests/e2e/r-packages.sh](tests/e2e/r-packages.sh)).
 - Reads the failures of Python packages built from source: Meson's two newer wordings
   (`Dependency "cairo" not found (tried pkg-config)`, `is required but not found`), lxml, Pillow,
   xmlsec, mysqlclient and pycurl. Measured with pip on 15 PyPI packages in a clean Debian 13:
-  13 build, up from 5 ([tests/e2e/pip-source.sh](tests/e2e/pip-source.sh)).
+  14 build, up from 5 ([tests/e2e/pip-source.sh](tests/e2e/pip-source.sh)).
 - Any missing `*-config` program is read, and 91 of them lead to a package (gsl-config,
   gdal-config, geos-config, krb5-config, sdl2-config, mysql_config...), mapped from Debian's file
   index.
