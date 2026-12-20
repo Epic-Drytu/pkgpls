@@ -122,8 +122,8 @@ it. `pkgpls` joins the two.
 
 ### `find`: what does this error want?
 
-It reads the errors of the loader, `ldd`, GCC, Clang, `ld`, pkg-config, CMake, autoconf, Meson and
-Cargo. Give it a whole log: when the log has an error, only what the error names counts.
+It reads the errors of the loader, `ldd`, GCC, Clang, `ld`, pkg-config, CMake, autoconf, Meson,
+Cargo, R and pip builds, and the shell's `command not found`. Give it a whole log: when the log has an error, only what the error names counts.
 
 ```console
 $ pip install psycopg2 2>&1 | pkgpls find -
@@ -160,7 +160,7 @@ dnf install -y zlib-ng-compat-devel
 ```
 
 Names work too: `libGL.so.1`, `openssl/ssl.h`, `cairo.pc`, `-lz`, `pg_config`, `cmake:Qt6`,
-`GLIBC_2.38`.
+`GLIBC_2.38`, and a program as `bin:protoc`.
 Packages from a repository that is off by default say so, and the command turns it on:
 
 ```console
