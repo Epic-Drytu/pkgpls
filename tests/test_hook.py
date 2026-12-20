@@ -201,3 +201,14 @@ def test_a_failed_gem_gets_what_its_mkmf_log_lacks(capsys, tmp_path, monkeypatch
 def test_quick_look_sees_errors_in_other_languages():
     assert hook.might_be_missing("bash: linha 1: protoc: comando não encontrado\n")
     assert hook.might_be_missing("error fatal: zlib.h: No existe el archivo o el directorio\n")
+
+
+def test_a_symbol_version_is_explained_not_installed(capsys, fake_system):
+    write_map(
+        distro.DATA / "ubuntu-24.04.txt.gz", {"libGL.so.1": "libgl1"}, "GLIBC=2.39 GLIBCXX=3.4.33"
+    )
+    error = "./app: /lib/x86_64-linux-gnu/libstdc++.so.6: version `CXXABI_1.3.17' not found"
+    _, out = call(failure(error, "./app"), capsys)
+    context = out["hookSpecificOutput"]["additionalContext"]
+    assert "CXXABI_1.3.17" in context and "libstdc++ comes with the release" in context
+    assert "apt-get" not in context and fake_system == []

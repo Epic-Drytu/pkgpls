@@ -187,7 +187,7 @@ def test_find_groups_the_releases_and_gives_the_command_for_this_machine(capsys)
 def test_find_explains_what_to_do_about_glibc(capsys):
     assert cli.main(["find", "version `GLIBC_2.38' not found"]) == 0
     out = capsys.readouterr().out
-    assert "debian  13  GLIBC 2.41" in out and "build for an older glibc" in out
+    assert "debian  13  GLIBC 2.41" in out and "build made with an older glibc" in out
 
 
 def test_find_reads_a_log_from_stdin(capsys, monkeypatch):
@@ -525,3 +525,33 @@ def test_shipped_releases_know_their_programs():
 )
 def test_reads_errors_in_other_languages(text, names):
     assert names_in(text) == names
+
+
+def test_cxxabi_and_gcc_errors_name_the_release_that_has_them():
+    text = "./app: /lib/x86_64-linux-gnu/libstdc++.so.6: version `CXXABI_1.3.15' not found"
+    assert names_in(text) == ["CXXABI_1.3.15"]
+    assert names_in("libgcc_s.so.1: version `GCC_14.0.0' not found (required by ./app)") == [
+        "GCC_14.0.0"
+    ]
+    from pkgpls.distro import find_distro
+
+    assert provider("CXXABI_1.3.15", find_distro("debian:12")) is None
+    assert provider("CXXABI_1.3.15", find_distro("debian:13")) == "CXXABI 1.3.15"
+    assert provider("GCC_14.0.0", find_distro("rhel:9")) is None
+
+
+@pytest.mark.parametrize(
+    ("version", "old", "advice"),
+    [
+        ("GLIBC_2.99", "GLIBC_2.17", "glibc comes with the release"),
+        ("GLIBCXX_3.4.99", "GLIBCXX_3.4.20", "libstdc++ comes with the release"),
+        ("CXXABI_1.3.99", "CXXABI_1.3.9", "libstdc++ comes with the release"),
+        ("GCC_99.0.0", "GCC_4.8.0", "libgcc_s comes with the release"),
+    ],
+)
+def test_a_symbol_version_gets_advice_never_an_install_command(capsys, version, old, advice):
+    cli.main(["find", version, "--distro", "debian:13"])
+    out = capsys.readouterr().out
+    assert advice in out and "apt-get install" not in out
+    cli.main(["find", old, "--distro", "debian:13"])  # one the release has
+    assert "apt-get install" not in capsys.readouterr().out

@@ -5,6 +5,8 @@
 # Components: where to check that a package still exists, as Ubuntu's Contents keep old ones.
 # Extra: RPM repositories that the user has to enable, in order of preference.
 # Versions: for indexes that do not tell the glibc version. It never changes within a release.
+# Read the updates too, where a release has them apart: a system that took them has their
+# libraries, libstdc++ among them.
 
 [[distro]]
 id = "debian:11"
@@ -67,12 +69,18 @@ components = ["main", "restricted", "universe", "multiverse"]
 [[distro]]
 id = "fedora:44"
 format = "rpm"
-urls = ["https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Everything/x86_64/os"]
+urls = [
+  "https://dl.fedoraproject.org/pub/fedora/linux/releases/44/Everything/x86_64/os",
+  "https://dl.fedoraproject.org/pub/fedora/linux/updates/44/Everything/x86_64",
+]
 
 [[distro]]
 id = "fedora:45"
 format = "rpm"
-urls = ["https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/os"]
+urls = [
+  "https://dl.fedoraproject.org/pub/fedora/linux/releases/45/Everything/x86_64/os",
+  "https://dl.fedoraproject.org/pub/fedora/linux/updates/45/Everything/x86_64",
+]
 
 [[distro]]
 id = "alpine:3.24"
@@ -145,6 +153,9 @@ id = "opensuse:15.6"
 format = "rpm"
 urls = [
   "https://download.opensuse.org/distribution/leap/15.6/repo/oss",
+  "https://download.opensuse.org/update/leap/15.6/oss",
+  "https://download.opensuse.org/update/leap/15.6/sle",
+  "https://download.opensuse.org/update/leap/15.6/backports",
 ]
 
 [[distro]]

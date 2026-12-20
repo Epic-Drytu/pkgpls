@@ -66,6 +66,30 @@ PACKAGES = re.compile(rf"{PACKAGE.pattern}(?: {PACKAGE.pattern})*")
 """Several, as PyPI has one wheel per CUDA release."""
 
 
+# The newest CXXABI of libstdc++ and GCC of libgcc_s that come with each GLIBCXX, read from
+# libstdc++.so.6 and libgcc_s.so.1 of the release that has it: RHEL 8 (3.4.25), Debian 11 (.28),
+# RHEL 9 (.29), Debian 12 (.30), openSUSE 15.6 (.32), Debian 13 (.33), openSUSE 15.6 updates
+# (.34), Ubuntu 26.04 (.35), Fedora 44 and Arch (.36). Both come from the same GCC.
+SAME_GCC = {
+    "3.4.25": ("1.3.11", "7.0.0"),
+    "3.4.28": ("1.3.12", "7.0.0"),
+    "3.4.29": ("1.3.13", "7.0.0"),
+    "3.4.30": ("1.3.13", "12.0.0"),
+    "3.4.32": ("1.3.14", "13.0.0"),
+    "3.4.33": ("1.3.15", "14.0.0"),
+    "3.4.34": ("1.3.15", "14.0.0"),
+    "3.4.35": ("1.3.17", "14.0.0"),
+    "3.4.36": ("1.3.17", "14.0.0"),
+}
+
+
+def _with_gcc(versions: dict[str, str]) -> dict[str, str]:
+    """With the CXXABI and GCC versions of the release's GLIBCXX, when it is one we have read."""
+    if same := SAME_GCC.get(versions.get("GLIBCXX", "")):
+        return {"CXXABI": same[0], "GCC": same[1]} | versions
+    return versions
+
+
 class UnknownDistro(ValueError):
     pass
 
@@ -159,7 +183,7 @@ class Distro:
     id: str
     packages: Mapping[str, str]
     versions: Mapping[str, str] = field(default_factory=dict)
-    """Newest GLIBC and GLIBCXX symbol versions, for example {"GLIBC": "2.36"}."""
+    """Newest GLIBC, GLIBCXX, CXXABI and GCC symbol versions, as {"GLIBC": "2.36"}."""
 
     @property
     def name(self) -> str:
@@ -232,6 +256,7 @@ def find_distro(wanted: str, arch: str | None = None) -> Distro:
             file = f"{candidate.replace(':', '-')}.txt.gz"
             programs = DATA / "programs" / file
             table, versions = read_table(DATA / file, programs=programs)
+            versions = _with_gcc(versions)
             cpu = arch or machine_arch()
             port = DATA / cpu / file
             if re.fullmatch(r"\w+", cpu) and port.is_file():
@@ -280,13 +305,18 @@ def host_distro_id(path: Path = Path("/etc/os-release")) -> str | None:
 
 
 def host_versions(directories: Iterable[Path]) -> dict[str, str]:
-    """The newest GLIBC and GLIBCXX symbol versions that this machine's libraries define.
+    """The newest GLIBC, GLIBCXX, CXXABI and GCC symbol versions this machine's libraries define.
 
     Read from the files, because RHEL 9 calls itself glibc 2.34 and also has GLIBC_2.35.
     """
     versions: dict[str, str] = {}
     for directory in directories:
-        for family, library in (("GLIBC", "libc.so.6"), ("GLIBCXX", "libstdc++.so.6")):
+        for family, library in (
+            ("GLIBC", "libc.so.6"),
+            ("GLIBCXX", "libstdc++.so.6"),
+            ("CXXABI", "libstdc++.so.6"),
+            ("GCC", "libgcc_s.so.1"),
+        ):
             if family not in versions:
                 names = rf"\0{family}_(\d+(?:\.\d+)+)(?=\0)".encode()
                 try:

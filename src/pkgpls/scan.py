@@ -20,7 +20,7 @@ _GLIBC = {
     "libresolv.so.2", "libanl.so.1", "libmvec.so.1",
 }  # fmt: skip
 
-_SYMBOL_VERSION = re.compile(r"(GLIBC|GLIBCXX)_(\d+(?:\.\d+)+)")
+_SYMBOL_VERSION = re.compile(r"(GLIBC|GLIBCXX|CXXABI|GCC)_(\d+(?:\.\d+)+)")
 _NAMED_VERSIONS = {"GLIBC_ABI_DT_RELR": "GLIBC_2.36"}  # the release that introduced it
 
 Version = tuple[int, ...]
@@ -35,7 +35,7 @@ class ScanResult:
     needs: dict[str, list[Path]] = field(default_factory=dict)
     """Library name -> files that need it, for libraries not found among the scanned files."""
     versions: dict[str, dict[Path, str]] = field(default_factory=dict)
-    """GLIBC or GLIBCXX -> file -> newest version of it that the file needs."""
+    """GLIBC, GLIBCXX, CXXABI or GCC -> file -> newest version of it that the file needs."""
     opened: dict[str, list[Path]] = field(default_factory=dict)
     """Name -> Python files that open this library by name. It can be optional."""
     scanned: int = 0
@@ -114,6 +114,9 @@ def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] =
                 needs[library].append(path)
     if "libstdc++.so.6" in bundled:
         result.versions.pop("GLIBCXX", None)
+        result.versions.pop("CXXABI", None)
+    if "libgcc_s.so.1" in bundled:
+        result.versions.pop("GCC", None)
     result.needs = {
         library: sorted(needs[library]) for library in sorted(needs) if library not in bundled
     }

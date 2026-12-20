@@ -21,7 +21,7 @@ _MODULE = r"[\w.+-]+"
 _CONFIG = r"[\w.+-]+?[-_]config"  # gsl-config, mysql_config
 _PROGRAM = r"[\w+-]+"
 _QUOTE = "[\"'`\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
-_VERSION = re.compile(r"(?<!\w)(GLIBC|GLIBCXX)_(\d+(?:\.\d+)+)")
+_VERSION = re.compile(r"(?<!\w)(GLIBC|GLIBCXX|CXXABI|GCC)_(\d+(?:\.\d+)+)")
 
 
 def _library_file(name: str) -> str:
@@ -74,6 +74,7 @@ def _r_missing(name: str) -> str:
 _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
     (re.compile(pattern), kind)
     for pattern, kind in (
+        (r"version [`']((?:GLIBC|GLIBCXX|CXXABI|GCC)_\d{1,4}(?:\.\d{1,4}){1,3})' not found", "{}"),
         (rf"({_LIBRARY}): cannot open shared object file", "{}"),
         (rf"Error loading shared library ({_DOTTED})", "{}"),  # musl
         (rf"({_LIBRARY}) => not found", "{}"),  # ldd
@@ -266,6 +267,24 @@ def logged_errors(text: str) -> list[str]:
 def _is_library(name: str) -> bool:
     """libz.so.1, libz.so or ld-linux-x86-64.so.2, but not lib.so or libz.sox"""
     return "so" in name.split(".")[1:]
+
+
+_COMES_WITH = {"GLIBC": "glibc", "GLIBCXX": "libstdc++", "CXXABI": "libstdc++", "GCC": "libgcc_s"}
+
+
+def is_symbol_version(name: str) -> bool:
+    """GLIBC_2.38, GLIBCXX_3.4.33, CXXABI_1.3.15 or GCC_14.0.0: the release has it or not."""
+    return bool(_VERSION.fullmatch(name))
+
+
+def version_advice(name: str) -> str:
+    """Why no package installs a symbol version, and what to do instead."""
+    family = name.partition("_")[0]
+    older = "glibc" if family == "GLIBC" else "GCC"
+    return (
+        f"{_COMES_WITH[family]} comes with the release, and no package installs a newer one:"
+        f" use a release that has {name}, or a build made with an older {older}."
+    )
 
 
 def provider(name: str, distro: Distro) -> str | None:

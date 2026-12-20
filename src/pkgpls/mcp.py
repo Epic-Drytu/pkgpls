@@ -101,8 +101,8 @@ TOOLS: list[dict[str, Any]] = [
             "Read every native library and executable under the paths and list the system "
             "packages a Linux release needs for all of them, with one install command. Use it "
             "for a Dockerfile, after pip or npm install, or when a program fails one missing "
-            "library at a time. It also reports symbol versions (GLIBC_2.38) the release is "
-            "too old for."
+            "library at a time. It also reports symbol versions (GLIBC_2.38, GLIBCXX_3.4.32, "
+            "CXXABI_1.3.15, GCC_14.0.0) the release is too old for."
         ),
         "inputSchema": {
             "type": "object",

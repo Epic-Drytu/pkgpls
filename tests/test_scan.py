@@ -156,8 +156,8 @@ def test_keeps_the_newest_symbol_version_of_each_file(tmp_path):
 
 
 def test_a_bundled_libstdcxx_brings_its_own_versions(tmp_path):
-    write_elf(tmp_path / "app", ["libstdc++.so.6"], versions=["GLIBCXX_3.4.33"])
-    assert "GLIBCXX" in scan([tmp_path], arch="x86_64", libc="glibc").versions
+    write_elf(tmp_path / "app", ["libstdc++.so.6"], versions=["GLIBCXX_3.4.33", "CXXABI_1.3.15"])
+    assert "CXXABI" in scan([tmp_path], arch="x86_64", libc="glibc").versions
     write_elf(tmp_path / "libstdc++.so.6")
     assert scan([tmp_path], arch="x86_64", libc="glibc").versions == {}
 
@@ -200,3 +200,21 @@ def test_a_library_the_wheel_bundles_under_another_name_is_not_opened_from_the_s
     )  # fmt: skip
     result = scan([tmp_path], arch="x86_64", libc="glibc")
     assert list(result.opened) == ["libasound.so.2"]
+
+
+def test_cxxabi_and_gcc_versions_are_compared_too(tmp_path):
+    app = write_elf(
+        tmp_path / "app", ["libstdc++.so.6", "libgcc_s.so.1"],
+        versions=["GLIBCXX_3.4.30", "CXXABI_1.3.15", "GCC_14.0.0", "GCC_3.0"],
+    )  # fmt: skip
+    versions = scan([tmp_path], arch="x86_64", libc="glibc").versions
+    assert versions["CXXABI"] == {app: "1.3.15"} and versions["GCC"] == {app: "14.0.0"}
+    # Debian 12: GCC 12's libstdc++ and libgcc_s
+    debian12 = {"GLIBCXX": "3.4.30", "CXXABI": "1.3.13", "GCC": "12.0.0"}
+    assert find_too_new(versions, debian12) == {"CXXABI_1.3.15": [app], "GCC_14.0.0": [app]}
+
+
+def test_a_bundled_libgcc_s_brings_its_own_versions(tmp_path):
+    write_elf(tmp_path / "app", ["libgcc_s.so.1"], versions=["GCC_14.0.0"])
+    write_elf(tmp_path / "libgcc_s.so.1")
+    assert scan([tmp_path], arch="x86_64", libc="glibc").versions == {}

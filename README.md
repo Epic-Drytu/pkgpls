@@ -251,8 +251,8 @@ libssl.so.1.1
 
 ### `where`: will it run there?
 
-`version 'GLIBC_2.38' not found` cannot be fixed by installing something, so it is better to know
-before you ship:
+`version 'GLIBC_2.38' not found` cannot be fixed by installing something, and neither can
+`CXXABI_1.3.15` (libstdc++) or `GCC_14.0.0` (libgcc_s), so it is better to know before you ship:
 
 ```console
 $ pkgpls where /usr/bin/ssh   # from Ubuntu 24.04
@@ -478,8 +478,11 @@ Yours is missing? [It is often a few lines](https://github.com/lucas-gonzales-de
 
 It was compared with the systems themselves:
 
-- **The loader.** For 1116 programs on 8 distros, `pkgpls` and the real dynamic loader gave the same
-  verdict on GLIBC and GLIBCXX versions 8928 times out of 8928.
+- **The loader.** The 752 programs of an Arch Linux image, and three built with GCC 14 to need
+  `CXXABI_1.3.15`, `GCC_13.0.0` and `GCC_14.0.0`, were checked on six clean systems (Debian 12
+  and 13, Ubuntu 22.04, AlmaLinux 8 and 9, openSUSE Leap 15.6). `pkgpls` and `ldd` gave the same
+  verdict on GLIBC, GLIBCXX, CXXABI and GCC versions 5280 times out of 5280, 2837 of them a
+  failure that both saw. `tools/loader_agreement.py` repeats it.
 - **The package manager.** On an Ubuntu 24.04 desktop, 1863 of 1864 library files map to the package
   that `dpkg -S` names, and 1 to an equivalent one.
 - **The whole cycle, three times.** In clean images of 19 releases: an import fails, `pkgpls`
@@ -591,7 +594,8 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
   `scan` and `where`, pkgpls reads what each release's ARM64 index changes: on Debian 13, 244
   entries that exist only there or differ, and 1,742 x86-64 ones it must not suggest. That covers
   21 releases; Arch Linux has no official ARM64 port, so there it answers for x86-64.
-- **Only GLIBC and GLIBCXX versions are compared**, not those of other libraries.
+- **Only GLIBC, GLIBCXX, CXXABI and GCC versions are compared**, the ones that come with the
+  release, not those of other libraries.
 - **`_dbm` and `_gdbm` of a Python built from source get no answer.** gdbm has no pkg-config
   file, which is how headers lead to packages.
 - **NixOS and Gentoo are not covered.** They do not map a library to one installable package.
@@ -601,9 +605,9 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
 Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/pkgpls/discussions/8):
 
 - **0.5.1:** build errors of R, Python, npm, Ruby and Rust packages, measured in clean images
-  ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)).
-- **0.6:** Go with cgo ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11)); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)); CXXABI and GCC
-  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); maps
+  ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)); CXXABI and GCC
+  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)).
+- **0.6:** Go with cgo ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11)); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)); maps
   refreshed every week again.
 - **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 

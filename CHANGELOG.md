@@ -2,6 +2,17 @@
 
 ## 0.5.1 (2026-12-20)
 
+- `CXXABI` and `GCC` symbol versions are compared too, besides GLIBC and GLIBCXX
+  ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)). A program built with a newer
+  GCC can need `CXXABI_1.3.15` from libstdc++ or `GCC_14.0.0` from libgcc_s: `scan`, `check` and
+  `where` say which releases lack them, and `find` and the agent hook explain them, as for glibc,
+  instead of offering a package. Each release's values were read from its own libstdc++ and
+  libgcc_s. Checked against `ldd` on six clean systems: 5280 verdicts out of 5280 the same,
+  `tools/loader_agreement.py`.
+- Fedora 44 and 45 and openSUSE Leap 15.6 are read with their update repositories. A clean
+  openSUSE 15.6 has GCC 15's libstdc++, not the release day's, and pkgpls said a GCC 14 program
+  would not run there when it does. Leap 15.6's index is also no longer mixed with other CPUs'
+  packages (453 entries such as `ld64.so.1`).
 - `scan` follows `dlopen` in native files ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)).
   A native file that imports `dlopen` is read for the library names written in it, which are
   listed apart, as possibly opened, like those of Python code. A library the wheel already

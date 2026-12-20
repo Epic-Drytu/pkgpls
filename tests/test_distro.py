@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 from elfbuilder import I386, write_elf
 from mapbuilder import write_map
@@ -100,6 +102,28 @@ def test_every_supported_distro_has_an_install_command(monkeypatch):
 def test_host_versions_come_from_the_libraries(tmp_path):
     (tmp_path / "libc.so.6").write_bytes(b"x\0GLIBC_2.9\0GLIBC_2.35\0GLIBC_PRIVATE\0GLIBC_2.4\0")
     assert host_versions([tmp_path / "missing", tmp_path]) == {"GLIBC": "2.35"}
+    (tmp_path / "libstdc++.so.6").write_bytes(b"\0GLIBCXX_3.4.33\0CXXABI_1.3.15\0CXXABI_TM_1\0")
+    (tmp_path / "libgcc_s.so.1").write_bytes(b"\0GCC_3.0\0GCC_14.0.0\0GCC_4.8.0\0")
+    assert host_versions([tmp_path]) == {
+        "GLIBC": "2.35",
+        "GLIBCXX": "3.4.33",
+        "CXXABI": "1.3.15",
+        "GCC": "14.0.0",
+    }
+
+
+def test_each_release_has_the_cxxabi_and_gcc_of_its_libstdcxx(monkeypatch):
+    # Read from libstdc++.so.6 and libgcc_s.so.1 of each release, see distro.SAME_GCC
+    monkeypatch.setattr(distro, "DATA", Path(distro.__file__).parent / "data")
+    for release, cxxabi, gcc in (
+        ("rhel:8", "1.3.11", "7.0.0"), ("debian:11", "1.3.12", "7.0.0"),
+        ("rhel:9", "1.3.13", "7.0.0"), ("debian:12", "1.3.13", "12.0.0"),
+        ("debian:13", "1.3.15", "14.0.0"), ("opensuse:15.6", "1.3.15", "14.0.0"),
+        ("ubuntu:26.04", "1.3.17", "14.0.0"), ("fedora:45", "1.3.17", "14.0.0"),
+    ):  # fmt: skip
+        versions = find_distro(release).versions
+        assert (versions["CXXABI"], versions["GCC"]) == (cxxabi, gcc), release
+    assert "CXXABI" not in find_distro("alpine:3.25").versions
 
 
 def test_point_release_matches_its_series():

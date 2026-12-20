@@ -139,14 +139,17 @@ def _context(names: Sequence[str], command: str) -> str:
             " package and its install command for that system."
         )
     from .distro import find_distro
-    from .survey import pip_packages, provider
+    from .survey import is_symbol_version, pip_packages, provider, version_advice
 
     distro = find_distro(release)
+    versions = [name for name in names if is_symbol_version(name)]
+    names = [name for name in names if name not in versions]
     found = {name: package for name in names if (package := provider(name, distro))}
     pip = {name: choices for name in names if name not in found and (choices := pip_packages(name))}
-    if not found and not pip:
+    if not found and not pip and not versions:
         return ""
     lines = [lead]
+    lines += [f"{name} is missing on {distro.id}. {version_advice(name)}" for name in versions]
     if found:
         lines.append(
             f"On {distro.id}: " + "; ".join(f"{n} is in {p}" for n, p in found.items()) + "."

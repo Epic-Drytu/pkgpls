@@ -28,10 +28,12 @@ from .survey import (
     DRIVER_ADVICE,
     from_driver,
     instead,
+    is_symbol_version,
     names_in,
     pip_packages,
     provider,
     survey,
+    version_advice,
 )
 from .verify import OFFICIAL, NoPackageManager, verify
 
@@ -120,7 +122,7 @@ def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
             f"this system is not supported, pass --distro ({', '.join(supported())})"
         )
     distro = find_distro(wanted)
-    found = {name: provider(name, distro) for name in names if not name.startswith("GLIBC")}
+    found = {name: provider(name, distro) for name in names if not is_symbol_version(name)}
     packages = {package for package in found.values() if package}
     for package in sorted({package.partition("@")[0] for package in packages}):
         print(package)
@@ -138,7 +140,7 @@ ISSUES = "https://github.com/lucas-gonzales-dev/pkgpls/issues/new"
 def _report_link(name: str, distro: Distro | None) -> str:
     """A wrong-package issue with the distro and the library filled in, for a gap no release
     fills. Nothing is sent: the person opens it, or not."""
-    if name.startswith("GLIBC") or from_driver(name) or pip_packages(name):
+    if is_symbol_version(name) or from_driver(name) or pip_packages(name):
         return ""
     fields = {"template": "wrong-package.yml", "distro": distro.id if distro else ""}
     return f"{ISSUES}?{urlencode(fields | {'library': name})}"
@@ -171,9 +173,11 @@ def _absent(name: str, distro: Distro, *, listing: bool) -> str:
     if not others or from_driver(name) or pip_packages(name):
         return ""
     family = name.partition("_")[0]
-    if name.startswith("GLIBC") and family not in distro.versions:
+    if family == "GLIBC" and family not in distro.versions:
         note = f"Not in {distro.id}, which uses {distro.libc}."
-    elif name.startswith("GLIBC"):
+    elif is_symbol_version(name) and family not in distro.versions:
+        note = f"Not known for {distro.id}."
+    elif is_symbol_version(name):
         note = f"Not in {distro.id}, which has {family} {distro.versions[family]}."
     elif other := instead(name, distro):
         note = (
@@ -197,7 +201,7 @@ def _answers_report(
     for name, by_distro in answers.items():
         entry: dict[str, object] = {
             distro: {"has": found.replace(" ", "_")}
-            if name.startswith("GLIBC")
+            if is_symbol_version(name)
             else {
                 "package": found.partition("@")[0],
                 "install": find_distro(distro).install_command([found], unattended=True),
@@ -241,20 +245,20 @@ def _print_answers(
             print(f"  {family:<{widths[0]}}  {versions:<{widths[1]}}  {_with_repository(package)}")
         if from_driver(name):
             print(textwrap.indent(textwrap.fill(DRIVER_ADVICE, 96), "  "))
+        elif is_symbol_version(name):
+            if not rows:
+                print("  No release we know has it yet.")
+            print("\n" + textwrap.fill(version_advice(name), 96))
         elif not rows:
             print("  Not found. It may belong to a project or a vendor, not to a distro.")
             if link := _report_link(name, chosen):
                 print(f"  If a distro package has it, tell us: {link}")
-        elif name.startswith("GLIBC_"):
-            print(
-                "\nglibc comes with the release: use one of these, or a build for an older glibc."
-            )
 
 
 def _print_command_for(wanted: str | None, names: Sequence[str], *, unattended: bool) -> None:
     if wanted:
         distro = find_distro(wanted)
-        wanted_names = (name for name in names if not name.startswith("GLIBC"))
+        wanted_names = (name for name in names if not is_symbol_version(name))
         packages = {found for name in wanted_names if (found := provider(name, distro))}
         if packages:
             command = distro.install_command(packages, unattended=unattended)
