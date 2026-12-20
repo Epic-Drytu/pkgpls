@@ -13,7 +13,7 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 from .elf import Elf, ElfError, read_elf
-from .opened import names_opened
+from .opened import names_in_native, names_opened
 
 _GLIBC = {
     "libc.so.6", "libm.so.6", "libdl.so.2", "libpthread.so.0", "librt.so.1", "libutil.so.1",
@@ -93,6 +93,14 @@ def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] =
         result.scanned += 1
         if _matches(str(path), ignore):
             continue
+        if elf.opens:
+            try:
+                carried = names_in_native(path)
+            except OSError:
+                result.unreadable.append(path)
+                carried = set()
+            for name in carried - {*elf.needed, elf.soname, path.name}:
+                opened[name].append(path)
         for family, version in _newest_versions(elf).items():
             result.versions.setdefault(family, {})[path] = version
         for library in elf.needed:
@@ -109,12 +117,23 @@ def scan(paths: Iterable[Path], *, arch: str, libc: str, ignore: Sequence[str] =
     result.needs = {
         library: sorted(needs[library]) for library in sorted(needs) if library not in bundled
     }
+    stems = {_stem(name) for name in bundled}
     result.opened = {
         name: sorted(opened[name])
         for name in sorted(opened)
-        if not (name in bundled or _is_libc(name) or _matches(name, ignore))
+        if not (name in bundled or _stem(name) in stems or _is_libc(name) or _matches(name, ignore))
     }
     return result
+
+
+# auditwheel and delocate bundle libSDL2-2.0.so.0 as libSDL2-2-1667c208.0.so.0.2800.4
+_RENAMED = re.compile(r"-[0-9a-f]{8}(?=[.-])")
+_VERSION_TAIL = re.compile(r"-\d[\d.]*$")
+
+
+def _stem(name: str) -> str:
+    """libSDL2 for libSDL2-2.0.so.0 and its bundled copy; libdw for libdw.so.1, libdw-0.176.so."""
+    return _VERSION_TAIL.sub("", _RENAMED.sub("", name, count=1).partition(".so")[0])
 
 
 def _newest_versions(elf: Elf) -> dict[str, str]:

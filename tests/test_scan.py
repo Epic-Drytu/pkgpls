@@ -160,3 +160,43 @@ def test_a_bundled_libstdcxx_brings_its_own_versions(tmp_path):
     assert "GLIBCXX" in scan([tmp_path], arch="x86_64", libc="glibc").versions
     write_elf(tmp_path / "libstdc++.so.6")
     assert scan([tmp_path], arch="x86_64", libc="glibc").versions == {}
+
+
+def test_native_files_that_import_dlopen_report_the_names_they_carry(tmp_path):
+    strings = b"\0libcudnn.so.9\0/usr/lib/libasound.so.2\0libz.so.1\0libself.so\0"
+    strings += b"xlibnot.so.1\0libtoo..long\0libcudart.so.12.4\0"
+    write_elf(
+        tmp_path / "gpu.so", ["libz.so.1", "libc.so.6"], soname="libself.so",
+        symbols=["dlopen"], rodata=strings,
+    )  # fmt: skip
+    write_elf(tmp_path / "plain.so", ["libc.so.6"], rodata=b"\0libGL.so.1\0")  # no dlopen
+    result = scan([tmp_path], arch="x86_64", libc="glibc")
+    assert result.needs == {"libz.so.1": [tmp_path / "gpu.so"]}
+    assert result.opened == {
+        name: [tmp_path / "gpu.so"]
+        for name in ("libasound.so.2", "libcudart.so.12.4", "libcudnn.so.9")
+    }
+
+
+def test_names_in_native_files_are_read_fast_and_without_traps(tmp_path):
+    import time
+
+    hostile = b"\0lib" + b"a." * 2_000_000 + b"so" + b"\0lib" * 1_000_000
+    write_elf(tmp_path / "x.so", ["libc.so.6"], symbols=["dlopen"], rodata=hostile)
+    start = time.perf_counter()
+    result = scan([tmp_path], arch="x86_64", libc="glibc")
+    assert time.perf_counter() - start < 2 and result.opened == {}
+
+
+def test_a_library_the_wheel_bundles_under_another_name_is_not_opened_from_the_system(tmp_path):
+    # auditwheel renames what it bundles, but the original name stays written in the files
+    libs = tmp_path / "pkg.libs"
+    write_elf(libs / "libselinux-0922c95c.so.1", ["libc.so.6"], soname="libselinux-0922c95c.so.1")
+    write_elf(libs / "libdw-0-780627ce.176.so", ["libc.so.6"], soname="libdw-0-780627ce.176.so")
+    strings = b"\0libselinux.so.1\0libdw.so.1\0libSDL2-2.0.so.0\0libasound.so.2\0"
+    write_elf(
+        libs / "libSDL2-2-1667c208.0.so.0.2800.4", ["libc.so.6"],
+        soname="libSDL2-2-1667c208.0.so.0.2800.4", symbols=["dlopen"], rodata=strings,
+    )  # fmt: skip
+    result = scan([tmp_path], arch="x86_64", libc="glibc")
+    assert list(result.opened) == ["libasound.so.2"]

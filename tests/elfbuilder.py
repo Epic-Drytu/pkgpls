@@ -21,6 +21,8 @@ def make_elf(
     vaddr: int = 0x1000,
     versions: list[str] | None = None,
     weak_versions: list[str] | None = None,
+    symbols: list[str] | None = None,
+    rodata: bytes = b"",
 ) -> bytes:
     strtab = bytearray(b"\0")
 
@@ -30,6 +32,8 @@ def make_elf(
         return offset
 
     tags = [(1, add(name)) for name in needed or []]
+    for symbol in symbols or []:  # names of imported functions, such as dlopen
+        add(symbol)
     tags += [(t, add(v)) for t, v in ((14, soname), (15, rpath), (29, runpath)) if v is not None]
 
     ehsize, phsize, word = (64, 56, "Q") if bits == 64 else (52, 32, "I")
@@ -59,7 +63,7 @@ def make_elf(
         3, machine, 1, 0, ehsize, 0, 0, ehsize, phsize, 2 if dynamic else 1, 0, 0, 0,
     )  # fmt: skip
     second = phdr(2, dyn_off, len(dyn)) if dynamic else bytes(phsize)
-    return header + phdr(1, 0, total) + second + bytes(strtab) + verneed + dyn
+    return header + phdr(1, 0, total) + second + bytes(strtab) + verneed + dyn + rodata
 
 
 def write_elf(path: Path, needed: list[str] | None = None, **options: object) -> Path:

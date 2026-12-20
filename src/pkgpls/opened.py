@@ -1,7 +1,8 @@
-"""Find libraries that Python code opens by name, which no native file declares."""
+"""Find libraries that code opens by name at run time, which no native file declares."""
 
 from __future__ import annotations
 
+import mmap
 import re
 from pathlib import Path
 
@@ -23,3 +24,24 @@ def names_opened(path: Path) -> set[str]:
     for name, version in _SONAME.findall(code):
         names.add(f"lib{name.decode()}.so{version.decode()}" if version else name.decode())
     return names - {"objc"}  # a guard for macOS
+
+
+# A library name as a native file keeps it, alone or at the end of a path: "libcudnn.so.9".
+# It starts with the literal "lib", which lets the search skip ahead: a lookbehind is 45 times
+# slower on a 280 MB library. What comes before is checked on each match instead.
+_NATIVE = re.compile(rb"lib[\w+-]{1,80}(?:\.[\w+-]{1,40}){0,4}?\.so(?:\.\d{1,6}){0,4}(?=\0)")
+
+
+def names_in_native(path: Path) -> set[str]:
+    """The library names written in a native file that imports dlopen. It may open them."""
+    with path.open("rb") as file:
+        try:
+            data = mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ)
+        except ValueError:  # empty
+            return set()
+        with data:
+            return {
+                match[0].decode("utf-8", "surrogateescape")
+                for match in _NATIVE.finditer(data)
+                if match.start() and data[match.start() - 1] in b"\0/"
+            }

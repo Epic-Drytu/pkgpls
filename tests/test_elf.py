@@ -105,3 +105,10 @@ def test_endless_version_lists_are_refused():
     struct.pack_into("<I", data, at + 16 + 12, 0)  # the entry links to itself
     with pytest.raises(ElfError, match="too many"):
         parse_elf(bytes(data))
+
+
+def test_knows_whether_a_file_imports_dlopen():
+    assert parse_elf(make_elf(["libc.so.6"], symbols=["dlopen"])).opens
+    assert parse_elf(make_elf(["libc.so.6"], symbols=["dlmopen"])).opens
+    assert not parse_elf(make_elf(["libc.so.6"], symbols=["dlopen_ex", "my_dlopen"])).opens
+    assert not parse_elf(make_elf(["libc.so.6"])).opens

@@ -16,6 +16,7 @@ _DT_VERNEED, _DT_VERNEEDNUM = 0x6FFFFFFE, 0x6FFFFFFF
 _VER_FLG_WEAK = 2
 
 _MAX_STRING = 4096  # PATH_MAX: the loader could not open anything longer
+_MAX_STRING_TABLE = 64 << 20  # C++ libraries such as libtorch have tens of MB of symbol names
 _MAX_TAGS = 4096  # the largest real libraries have a few hundred
 
 # (e_machine, bits, little endian) -> name printed by `uname -m`
@@ -48,6 +49,8 @@ class Elf:
     search_path: tuple[str, ...] = ()
     versions: frozenset[str] = frozenset()
     """Symbol versions the loader insists on, such as GLIBC_2.38."""
+    opens: bool = False
+    """It imports dlopen, so it may load libraries that it does not declare."""
 
 
 def read_elf(path: Path) -> Elf | None:
@@ -120,6 +123,9 @@ def _parse(read: Read) -> Elf:
     def first(wanted: int) -> str | None:
         return next((text(value) for tag, value in tags if tag == wanted), None)
 
+    # The names of imported functions are in the same string table, each between two NULs.
+    names = b"\0" + read(table, min(table_size, _MAX_STRING_TABLE))
+    opens = any(b"\0" + name + b"\0" in names for name in (b"dlopen", b"dlmopen"))
     search = first(_DT_RUNPATH)
     if search is None:
         search = first(_DT_RPATH) or ""
@@ -127,6 +133,7 @@ def _parse(read: Read) -> Elf:
         arch=arch,
         needed=tuple(text(value) for tag, value in tags if tag == _DT_NEEDED),
         soname=first(_DT_SONAME),
+        opens=opens,
         search_path=tuple(part for part in search.split(":") if part),
         versions=frozenset(
             text(name)

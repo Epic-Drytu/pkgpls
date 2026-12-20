@@ -2,6 +2,12 @@
 
 ## 0.5.1 (2026-12-20)
 
+- `scan` follows `dlopen` in native files ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)).
+  A native file that imports `dlopen` is read for the library names written in it, which are
+  listed apart, as possibly opened, like those of Python code. A library the wheel already
+  bundles, under the name auditwheel gives it, is left out. On five real wheels: pygame 16
+  names that SDL loads (X11, Wayland, OpenGL, EGL), OpenCV `libOpenCL.so.1`, and nothing false.
+  The search starts with a literal `lib`, so a 343 MB wheel takes 1.2 s, not 10.
 - ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)). On an aarch64 machine, and
   with `--arch aarch64` for `scan` and `where`, the answers come from each release's ARM64 index:
   21 releases (Arch Linux has no official port). Only what differs from x86-64 is shipped, 324 KB

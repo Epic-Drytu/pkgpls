@@ -303,7 +303,7 @@ def _where(args: argparse.Namespace) -> int:
                 detail += ", and the NVIDIA driver"
             print(f"{answer:<5}  {verdict.distro.id:<{width}}  {detail}")
         if any(result.opened for result in results.values()):
-            print("\nPython code there also opens libraries by name. `pkgpls scan` lists them.")
+            print("\nCode there also opens libraries by name. `pkgpls scan` lists them.")
     unreadable = {path for result in results.values() for path in result.unreadable}
     for path in sorted(unreadable):
         print(f"pkgpls: could not read {_safe(str(path))}", file=sys.stderr)
@@ -362,7 +362,9 @@ def _run(args: argparse.Namespace) -> int:
     else:
         _print_text(distro, result, needs, command, checking)
         if opened:
-            print("\nOpened by name in Python code, so they can be optional:\n")
+            print(
+                "\nOpened by name at run time (Python code or dlopen), so they can be optional:\n"
+            )
             rows = [(distro.packages[lib], lib, files) for lib, files in opened.items()]
             _print_table(sorted(rows))
             names = {package for package, _, _ in rows}

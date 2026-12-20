@@ -302,8 +302,11 @@ In a script, take only the names:
 apt-get install -y --no-remove $(pkgpls scan .venv --distro debian:13 --format packages)
 ```
 
-Python code that loads a library by name, with `ctypes` or `cffi`, does not declare it anywhere.
-`scan` reads those names too and lists them apart, because the code may only try them:
+Code that loads a library by name does not declare it anywhere: Python with `ctypes` or `cffi`,
+and native files that call `dlopen`, as SDL does for X11, Wayland and OpenGL. `scan` reads those
+names too and lists them apart, because the code may only try them. In a native file, only one
+that imports `dlopen` is read, and only names a distro packages count; a library the wheel
+already bundles, even renamed by auditwheel, does not:
 
 ```console
 $ pkgpls scan .venv --distro debian:13
@@ -315,7 +318,7 @@ Needed on debian:13 (36 native files scanned):
 
 apt-get install -y --no-remove --no-install-recommends libgcc-s1 libstdc++6 zlib1g
 
-Opened by name in Python code, so they can be optional:
+Opened by name at run time (Python code or dlopen), so they can be optional:
 
   libfontconfig1       libfontconfig.so.1       .venv/lib/python3.12/site-packages/weasyprint/text/ffi.py
   libglib2.0-0t64      libgobject-2.0.so.0      .venv/lib/python3.12/site-packages/weasyprint/text/ffi.py
@@ -577,10 +580,11 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
 
 ## Limits
 
-- **Libraries opened with `dlopen` are only seen in Python code**, and only when the name is
-  written out, as in WeasyPrint, cairocffi or python-magic. A name built at run time, as in
-  sounddevice, or a `dlopen` inside a native file, as in many GPU stacks, is invisible. A clean
-  result is not a proof.
+- **A name built at run time is invisible.** `dlopen` is followed when the name is written out,
+  in Python code or in a native file; sounddevice, which builds it, is not. A clean result is not
+  a proof. Measured on five wheels: pygame 16 names that SDL loads (X11, Wayland, OpenGL, EGL),
+  none of them false; OpenCV `libOpenCL.so.1`; onnxruntime, onnxruntime-gpu and pyvips none, as
+  they declare or bundle what they load.
 - **Any library found among the scanned files counts as bundled.** Scan one environment at a time.
 - **ARM64 comes from the ARM64 indexes, but was not run on ARM64 hardware.** On an aarch64
   machine (Graviton, Raspberry Pi, Jetson, an Apple-silicon VM), and with `--arch aarch64` for
@@ -597,9 +601,9 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
 Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/pkgpls/discussions/8):
 
 - **0.5.1:** build errors of R, Python, npm, Ruby and Rust packages, measured in clean images
-  ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)).
+  ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)).
 - **0.6:** Go with cgo ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11)); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)); CXXABI and GCC
-  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)); maps
+  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); maps
   refreshed every week again.
 - **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 
