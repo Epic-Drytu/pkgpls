@@ -81,8 +81,14 @@ CUDA_CHOICE = (
 )
 
 
+def _read_stdin() -> str:
+    """A log from a Latin-1 machine, or with binary in it, is read all the same."""
+    stream = getattr(sys.stdin, "buffer", None)
+    return stream.read().decode(errors="replace") if stream else sys.stdin.read()
+
+
 def _find(args: argparse.Namespace) -> int:
-    text = sys.stdin.read() if args.text == ["-"] else " ".join(args.text)
+    text = _read_stdin() if args.text == ["-"] else " ".join(args.text)
     names = names_in(text)
     if not names:
         print(

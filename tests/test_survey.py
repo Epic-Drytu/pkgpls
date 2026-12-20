@@ -445,10 +445,12 @@ def test_reads_the_mkmf_log_the_output_points_to(tmp_path):
     assert names_in(gem_output(tmp_path / "gone" / "mkmf.log")) == []
 
 
-def test_reads_the_mkmf_log_only_when_the_output_says_nothing(tmp_path):
+def test_the_check_that_stopped_the_build_comes_first(tmp_path):
+    # rugged also names PCRE, which libgit2 can do without and Debian 13 no longer has
     log = tmp_path / "mkmf.log"
     log.write_text(RUGGED_MKMF_LOG)
-    assert names_in("fatal error: zlib.h: No such file\n" + gem_output(log)) == ["zlib.h"]
+    output = "-- Could NOT find PCRE (missing: PCRE_LIBRARY PCRE_INCLUDE_DIR)\n" + gem_output(log)
+    assert names_in(output) == ["-lzstd", "cmake:PCRE"]
 
 
 def test_rmagick_lacks_imagemagick():

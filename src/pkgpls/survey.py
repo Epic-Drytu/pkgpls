@@ -195,9 +195,9 @@ def names_in(text: str) -> list[str]:
     A header is written openssl/ssl.h, a module cairo.pc, a library to link with -lz and a
     CMake package cmake:ZLIB.
     """
-    found = errors_in(text, probes=True) + [match[0] for match in _VERSION.finditer(text)]
-    if not found:
-        found = logged_errors(text)
+    # A build that points to its log failed, and the end of the log says why
+    found = logged_errors(text) + errors_in(text, probes=True)
+    found += [match[0] for match in _VERSION.finditer(text)]
     if not found:
         # A whole build log also names many files that are fine, so plain names are the last resort.
         matches = _NAMES.finditer(text)

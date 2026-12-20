@@ -471,6 +471,14 @@ It was compared with the systems themselves:
   with GCC 14. The run found a wrong answer, fixed now: on Debian and Ubuntu `gssapi/gssapi.h`
   led to Heimdal, whose headers compilers don't find, in place of MIT Kerberos.
   [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/npm-source.sh) runs in Docker.
+- **Ruby gems on Debian 13**: 11 gems with native extensions (pg, mysql2, rmagick, curb,
+  charlock_holmes, ruby-filemagic, idn-ruby, rugged, ffi, puma, eventmachine), installed the same
+  way. All 11 build. The first run gave 6: mkmf writes its own checks (`checking for -lmysqlclient... no`,
+  `checking for pkg-config for icu-i18n... not found`), and rugged's output names nothing: the
+  `cannot find -lzstd` that stopped it is only in the `mkmf.log` the output points to, which
+  `pkgpls` now reads. It also named `pacman` when rmagick looked for a package manager; a build
+  that looks for one lacks nothing, and that is read right too.
+  [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/gem-source.sh) runs in Docker.
 - **R packages on Debian 13**: 25 CRAN packages that need system libraries (xml2, curl, ragg,
   magick, units, gsl...), installed from source in a clean image as an agent would:
   install, let `pkgpls` read the failure, install what it names, try again. All 25 build and load,

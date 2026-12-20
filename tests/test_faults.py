@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import struct
 import subprocess
@@ -161,3 +162,30 @@ def test_the_command_for_this_machine_lets_the_user_confirm(tmp_path, capsys, mo
         "\napt-get install -y --no-remove --no-install-recommends libodbc2"
         in capsys.readouterr().out
     )
+
+
+def test_a_log_that_is_not_utf8_is_still_read():
+    # A build log from a machine set to Latin-1: bytes no UTF-8 decoder accepts
+    log = b"\xc9chec \xe0 la compilation\nfatal error: zlib.h: No such file or directory\n\xff\xfe"
+    result = run(
+        "find", "-", "--distro", "debian:13", "--format", "packages", input=log, capture_output=True
+    )
+    assert (result.returncode, result.stdout, result.stderr) == (0, b"zlib1g-dev\n", b"")
+
+
+def test_the_mcp_server_answers_call_after_call_as_a_real_process(tmp_path):
+    """Each tool call runs the command line inside the server, after stdin was read."""
+    calls = [
+        ("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}}),
+        ("tools/call", {"name": "find_package", "arguments": {"text": "zlib.h: No such file"}}),
+        ("tools/call", {"name": "scan_files", "arguments": {"paths": [str(tmp_path)]}}),
+        ("tools/call", {"name": "find_package", "arguments": {"text": "libfuse.so.2: cannot"}}),
+    ]
+    lines = [
+        json.dumps({"jsonrpc": "2.0", "id": n, "method": method, "params": params})
+        for n, (method, params) in enumerate(calls)
+    ]
+    result = run("mcp", input="\n".join(lines).encode(), capture_output=True)
+    answers = [json.loads(line) for line in result.stdout.splitlines()]
+    assert [answer.get("error") for answer in answers] == [None] * 4
+    assert [answer["result"].get("isError", False) for answer in answers[1:]] == [False] * 3

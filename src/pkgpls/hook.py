@@ -99,7 +99,8 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
         return None
     from .survey import errors_in, logged_errors
 
-    names = errors_in(output, probes=event == "PostToolUseFailure") or logged_errors(output)
+    names = logged_errors(output) + errors_in(output, probes=event == "PostToolUseFailure")
+    names = list(dict.fromkeys(names))
     if not names:
         return None
     command = str((payload.get("tool_input") or {}).get("command", ""))

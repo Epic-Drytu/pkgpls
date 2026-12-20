@@ -24,6 +24,16 @@
   need a newer curl and a fix for GCC 14 ([tests/e2e/npm-source.sh](tests/e2e/npm-source.sh)).
   On Debian and Ubuntu, `gssapi/gssapi.h` (the `krb5-gssapi` module) now gives libkrb5-dev, MIT
   Kerberos, not heimdal-dev, which keeps its headers where compilers don't look.
+- Reads Ruby gem failures (mkmf): `checking for -lX... no`, `checking for f() in -lX... no`,
+  `checking for pkg-config for X... not found`, and rmagick's `Can't find the ImageMagick library`.
+  When the output points to an `mkmf.log`, the last check in it, the one that stopped the build,
+  is read first: from the command line, the MCP server and the Claude Code hook. Only regular
+  files are read, and only their last megabyte. Measured on 11 gems in a clean Debian 13: all 11
+  build, up from 6 ([tests/e2e/gem-source.sh](tests/e2e/gem-source.sh)).
+- `checking for brew... no` and other package managers a build looks for are not missing
+  programs, and `-lgit2...` is not a library name.
+- A log that is not UTF-8 (from a Latin-1 machine, or with binary in it) is read, where it
+  stopped with a traceback.
 - Any missing `*-config` program is read, and 91 of them lead to a package (gsl-config,
   gdal-config, geos-config, krb5-config, sdl2-config, mysql_config...), mapped from Debian's file
   index.
