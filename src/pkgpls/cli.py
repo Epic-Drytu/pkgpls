@@ -10,6 +10,7 @@ import sys
 import textwrap
 from collections.abc import Mapping, Sequence
 from pathlib import Path
+from urllib.parse import urlencode
 
 from .banner import show
 from .distro import (
@@ -131,6 +132,18 @@ def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
     return 1 if unknown else 0
 
 
+ISSUES = "https://github.com/lucas-gonzales-dev/pkgpls/issues/new"
+
+
+def _report_link(name: str, distro: Distro | None) -> str:
+    """A wrong-package issue with the distro and the library filled in, for a gap no release
+    fills. Nothing is sent: the person opens it, or not."""
+    if name.startswith("GLIBC") or from_driver(name) or pip_packages(name):
+        return ""
+    fields = {"template": "wrong-package.yml", "distro": distro.id if distro else ""}
+    return f"{ISSUES}?{urlencode(fields | {'library': name})}"
+
+
 def _print_unknown(distro: Distro, unknown: Sequence[str]) -> None:
     """On stderr, so that the packages on stdout can go straight to the package manager."""
     if unknown:
@@ -139,6 +152,8 @@ def _print_unknown(distro: Distro, unknown: Sequence[str]) -> None:
     for name in unknown:
         if note := _absent(name, distro, listing=True):
             print(f"pkgpls: {_safe(name)}: {note}", file=sys.stderr)
+        elif not _elsewhere(name) and (link := _report_link(name, distro)):
+            print(f"pkgpls: if a {distro.id} package has {_safe(name)}: {link}", file=sys.stderr)
 
 
 def _elsewhere(name: str) -> dict[str, str]:
@@ -228,6 +243,8 @@ def _print_answers(
             print(textwrap.indent(textwrap.fill(DRIVER_ADVICE, 96), "  "))
         elif not rows:
             print("  Not found. It may belong to a project or a vendor, not to a distro.")
+            if link := _report_link(name, chosen):
+                print(f"  If a distro package has it, tell us: {link}")
         elif name.startswith("GLIBC_"):
             print(
                 "\nglibc comes with the release: use one of these, or a build for an older glibc."

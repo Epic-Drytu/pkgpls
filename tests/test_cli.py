@@ -229,3 +229,32 @@ def test_scan_explains_a_library_from_an_older_release(tmp_path, capsys):
     text = re.sub(r"\s+", " ", out)
     assert "debian:13, which has libssl.so.3 (libssl3)" in text
     assert "debian:11" in text
+
+
+REPORT = "https://github.com/lucas-gonzales-dev/pkgpls/issues/new?template=wrong-package.yml"
+
+
+def test_a_library_no_release_has_gets_a_filled_in_issue_link(capsys):
+    _, out, _ = run(capsys, "find", "libnowhere.so.9", "--distro", "debian:13")
+    assert f"{REPORT}&distro=debian%3A13&library=libnowhere.so.9" in out
+    _, _, err = run(
+        capsys, "find", "libnowhere.so.9", "--distro", "debian:13", "--format", "packages"
+    )
+    assert f"{REPORT}&distro=debian%3A13&library=libnowhere.so.9" in err
+
+
+def test_no_issue_link_where_the_answer_is_known_or_the_output_is_for_programs(capsys):
+    _, out, err = run(capsys, "find", "libcairo.so.2", "--distro", "rhel:9")
+    assert "issues/new" not in out + err  # other releases have it
+    _, out, err = run(
+        capsys, "find", "libnowhere.so.9", "--distro", "debian:13", "--format", "json"
+    )
+    assert "issues/new" not in out + err
+    _, out, _ = run(capsys, "find", "GLIBC_9.99")
+    assert "issues/new" not in out
+
+
+def test_the_issue_link_cannot_carry_a_hostile_name(capsys):
+    _, out, _ = run(capsys, "find", "libx.so.1&template=evil\n", "--distro", "debian:13")
+    links = [line for line in out.splitlines() if "issues/new" in line]
+    assert all("&template=evil" not in link and "\n" not in link for link in links)
