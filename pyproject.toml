@@ -34,7 +34,7 @@ pkgpls = "pkgpls.cli:main"
 pkgpls-hook = "pkgpls.hook:main"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "tools", "README.md", "LICENSE", "CHANGELOG.md"]
+include = ["src", "tests", "tools", "README.md", "LICENSE", "CHANGELOG.md", ".pre-commit-hooks.yaml", "gemini-extension.json", "GEMINI.md", ".claude-plugin"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

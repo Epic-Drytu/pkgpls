@@ -76,3 +76,15 @@ def test_failures_fail_the_job(project):
     assert run_action(project, COMMAND="check")[0] == 2  # check has no distro
     assert run_action(project, PATHS="nowhere")[0] == 2
     assert run_action(project, COMMAND="check", DISTRO="")[0] == 1
+
+
+def test_the_pre_commit_hook_runs_a_command_this_package_installs():
+    from pathlib import Path
+
+    import tomllib
+
+    root = Path(__file__).parents[1]
+    hook = (root / ".pre-commit-hooks.yaml").read_text()
+    scripts = tomllib.loads((root / "pyproject.toml").read_text())["project"]["scripts"]
+    assert "entry: pkgpls check\n" in hook and "pkgpls" in scripts
+    assert "language: python\n" in hook and "pass_filenames: false\n" in hook

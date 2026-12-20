@@ -2,6 +2,8 @@
 
 ## 0.5.1 (2026-12-20)
 
+- A pre-commit hook, `pkgpls-check`, that runs `pkgpls check` on the paths in its `args`
+  ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 - When no release packages a library, `find` prints a link to a "wrong or missing package" issue
   with the distro and the library already filled in. Nothing is sent: the link is only printed.
 - One-click install in Cursor and VS Code (buttons in the README, running `uvx pkgpls mcp`), and

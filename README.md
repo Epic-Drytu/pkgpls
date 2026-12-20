@@ -344,6 +344,20 @@ RUN pip install git+https://github.com/lucas-gonzales-dev/pkgpls \
  && pkgpls check /usr/local/lib/python3.13/site-packages
 ```
 
+### pre-commit
+
+The same check before each commit, on the paths in `args` (a virtualenv, a build directory, a
+binary), with [pre-commit](https://pre-commit.com):
+
+```yaml
+repos:
+  - repo: https://github.com/lucas-gonzales-dev/pkgpls
+    rev: v0.5.1
+    hooks:
+      - id: pkgpls-check
+        args: [.venv]
+```
+
 ### GitHub Actions
 
 The report also goes to the job summary:
