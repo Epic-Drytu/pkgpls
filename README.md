@@ -84,6 +84,27 @@ The hook installs nothing itself, needs no root, and adds about 0.08 s to a
 command whose output is not such an error. Output from `docker run`, `ssh` and the like gets no
 command for this machine.
 
+**Optional: a second look by a fast model.** Output that only quotes errors, such as an old log,
+test data or a transcript being read, can make the hook speak when nothing is missing here. A
+"System 1" classifier, such as [TypeSafe](https://typesafe.ai)'s Jev or a model you serve with
+vLLM's `/v1/systemone` API, can tell the two apart before the hook answers. It is off unless you
+set it, because it sends the command and the end of its output to that server:
+
+```bash
+mkdir -p ~/.config/pkgpls && cat >> ~/.config/pkgpls/gate.env <<'EOF'
+PKGPLS_GATE_URL=https://api.typesafe.ai/v1/systemone
+TYPESAFE_API_KEY=your-key
+EOF
+chmod 600 ~/.config/pkgpls/gate.env
+```
+
+On 63 real firings of the hook in agent sessions, labelled by hand, 24 were noise. With Jev it
+kept all 39 that helped and stayed quiet on 13 of the 24, adding 0.2 s only when it was about to
+speak. It only ever silences the hook, only when the model is at least 0.7 sure, and any failure
+or a reply later than 3 s leaves the hook as it was. A model on this machine
+(`PKGPLS_GATE_URL=http://127.0.0.1:8000/v1/systemone`, `PKGPLS_GATE_MODEL=...`) needs no key and
+sends nothing out.
+
 The whole loop, from the failure to the program running, was tested in clean images of Ubuntu
 24.04, Debian 13, Fedora 45, AlmaLinux 9, Alpine 3.25, Arch, openSUSE Tumbleweed and Void.
 

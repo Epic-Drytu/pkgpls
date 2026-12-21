@@ -12,6 +12,10 @@ again with the distro, one call per library, `scan_files` once per release, then
 - The tool descriptions and the instructions ask for the whole output in one call, one
   `verify_packages`, and `where_runs` instead of `scan_files` for each release.
 - `GEMINI.md` lists each tool's arguments, so Antigravity need not read the schema files first.
+- The agent hook can ask a fast classifier (TypeSafe's Jev, or a model served on this machine)
+  whether a command hit the error it shows or only read it, and stay quiet on the second
+  (`pkgpls.gate`). Off unless `PKGPLS_GATE_URL` is set. On 63 real firings, 24 of them noise, it
+  silenced 13 of the noise and none of the 39 that helped, for 0.2 s when the hook would speak.
 
 ## 0.5.6 (2026-12-21)
 

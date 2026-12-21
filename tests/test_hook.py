@@ -23,6 +23,7 @@ def fake_system(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(hook, "host_distro_id", lambda: "ubuntu:24.04")
     monkeypatch.setattr(hook, "is_root", lambda: False)
     monkeypatch.setattr(hook, "is_installed", lambda name: False)
+    monkeypatch.setattr(hook, "only_read", lambda command, output, failed: False)
     checked = []
 
     def fake_verify(packages):
@@ -358,3 +359,32 @@ def test_a_package_with_only_a_newer_version_here_says_so(capsys):
     said = out["hookSpecificOutput"]["additionalContext"]
     assert "ubuntu:24.04 has libtiff.so.6 (libtiff6) instead" in said
     assert "apt-get install" not in said
+
+
+def test_the_gate_can_silence_it(monkeypatch, capsys):
+    asked = []
+
+    def gate(command, output, failed):
+        asked.append((command, failed))
+        return True
+
+    monkeypatch.setattr(hook, "only_read", gate)
+    payload = {
+        "tool_name": "Bash",
+        "tool_input": {"command": "./MyApp.AppImage"},
+        "tool_response": {"stdout": FUSE_ERROR},
+    }
+    hook.main(io.StringIO(json.dumps(payload)))
+    assert capsys.readouterr().out == ""
+    assert asked == [("./MyApp.AppImage", False)]
+
+
+def test_the_gate_is_not_asked_about_output_with_nothing_missing(monkeypatch, capsys):
+    monkeypatch.setattr(hook, "only_read", lambda *_: pytest.fail("asked"))
+    payload = {
+        "tool_name": "Bash",
+        "tool_input": {"command": "ls"},
+        "tool_response": {"stdout": "a.txt  b.txt"},
+    }
+    hook.main(io.StringIO(json.dumps(payload)))
+    assert capsys.readouterr().out == ""

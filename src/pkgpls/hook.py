@@ -130,6 +130,13 @@ def host_distro_id() -> str | None:
     return host()
 
 
+def only_read(command: str, output: str, failed: bool) -> bool:
+    """The optional model's word that the errors were read, not hit (pkgpls.gate); off unset."""
+    from .gate import only_read as gate
+
+    return gate(command, output, failed)
+
+
 def verify(packages: Sequence[str]) -> list[Check]:
     from .verify import verify as check
 
@@ -160,6 +167,8 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     # A build that went on did without the library
     wrong = wrong_versions(output) if _failed(payload, output) else []
     command = _command(payload)
+    if (names or wrong) and only_read(command, output, _failed(payload, output)):
+        return None
     parts = [_context(names, command)] if names else []
     context = _cut("\n".join([*filter(None, parts), *(item.advice for item in wrong)]))
     if not context:
