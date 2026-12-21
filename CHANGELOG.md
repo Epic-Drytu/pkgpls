@@ -11,6 +11,18 @@
 - Reads the message that Ubuntu's interactive shell prints for a missing program, in any
   language: `Command 'pipx' not found, but can be installed with:`. A typo (`did you mean`) is
   not taken for one.
+- Reads a missing program, compiler or library in the words of 20 more tools, among them make,
+  zsh, fish, BusyBox, CMake, Meson, autoconf, node-gyp, npm, rustc, Java, Ruby, Cabal, Zig, mold
+  and .NET. Of 62 errors collected from such tools, 17 got the right package before and 52 do now.
+- The agent hook cries wolf less: it ignores an error that a command only quotes from source code
+  (`grep`, `git diff`), and a program that is installed on this machine.
+- The hook also reads the output that Codex, Gemini CLI and Qwen Code hand to a hook. This was
+  tested with payloads written from their documentation, not yet inside those programs.
+- The MCP server takes the arguments that smaller models tend to send: a list written as text,
+  arguments as a JSON string, and a distro called `Ubuntu 24.04 LTS`, `noble` or
+  `debian:trixie-slim`.
+- `tests/e2e/go-source.sh` runs on Fedora and Alpine too, by Harshil Srivastava
+  ([#16](https://github.com/lucas-gonzales-dev/pkgpls/pull/16)).
 
 ## 0.5.3 (2026-12-21)
 

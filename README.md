@@ -21,6 +21,8 @@ error and get the package on 22 Linux releases at once, offline.
 **0.5.4** comes from watching a real Claude Code session: it reads the header an agent looks for
 before compiling (`ls: cannot access '/usr/include/gdbm.h'`), Ubuntu's `Command 'gcc' not found,
 but can be installed with`, and the plugin finds pkgpls when a desktop app's PATH lacks it.
+It also reads the missing programs and libraries of 20 more tools (make, CMake, Meson, node-gyp,
+rustc, .NET and others), and stays quiet when an error is only quoted from source code.
 
 **0.5.3** is faster: `check` on PyQt6 went from 2.7 s to 1.0 s.
 
