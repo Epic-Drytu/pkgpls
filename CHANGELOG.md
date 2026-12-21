@@ -17,6 +17,7 @@
 - `find --distro` answers from that release's map alone when it has the name. It read all 22
   maps first, which made the first error of a session wait 1.3 to 1.7 s on a cold disk; the
   profile goes from 1.7 s to 0.25 s.
+- [docs/benchmark.md](docs/benchmark.md): five models, two families, with and without pkgpls.
 - `tests/agents/run-agy.sh` runs the agent battery on Antigravity's CLI, with Gemini models.
 - The Gemini extension and the Claude Code plugin start the MCP server the same way: `pkgpls` if
   it is installed, else `uvx`, else `pipx run`. Installed into Antigravity (`agy plugin install`)

@@ -526,7 +526,9 @@ It was compared with the systems themselves:
   | Haiku 5.5 | 5 of 6: right packages, plus three that `ldd` listed for this machine's libmagic | 4 of 6: ran out of time on `libssl.so.1.1`; `libodbc1`, which has `libodbc.so.1` and not the `.so.2` asked for, and `libgeos_c1t64`, which Leap 16.0 lacks |
 
   17 of 18 with it, 14 of 18 without. Most of the misses without it are a package name from
-  another release, the kind of answer that looks right.
+  another release, the kind of answer that looks right. Gemini Helium and Hydrogen got all six
+  right either way, in 38% less time with pkgpls. [The benchmark](docs/benchmark.md) has every
+  task, the times, where pkgpls lost, and how to run it with your own agent.
 - **The loader.** The 752 programs of an Arch Linux image, and three built with GCC 14 to need
   `CXXABI_1.3.15`, `GCC_13.0.0` and `GCC_14.0.0`, were checked on six clean systems (Debian 12
   and 13, Ubuntu 22.04, AlmaLinux 8 and 9, openSUSE Leap 15.6). `pkgpls` and `ldd` gave the same
