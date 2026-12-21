@@ -72,7 +72,12 @@ def test_m2crypto_hides_what_gcc_said(capsys: pytest.CaptureFixture[str]) -> Non
 
 @pytest.mark.parametrize(
     ("release", "package"),
-    [("fedora:45", "libstdc++-devel"), ("debian:13", "g++"), ("alpine:3.25", "libstdc++-dev")],
+    [
+        ("fedora:45", "gcc-c++"),
+        ("opensuse:16.0", "gcc-c++"),
+        ("debian:13", "g++"),
+        ("alpine:3.25", "libstdc++-dev"),
+    ],
 )
 def test_cgo_wrapping_cpp_links_with_stdcpp(release: str, package: str) -> None:
     # grocksdb on Fedora 45 (#16): "/usr/bin/ld.bfd: cannot find -lstdc++"

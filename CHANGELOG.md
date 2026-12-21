@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `-lstdc++` (a cgo package wrapping C++, such as grocksdb) is `gcc-c++` on Fedora, RHEL, Amazon
+  Linux and openSUSE: their `libstdc++-devel` has the headers, but `libstdc++.so` comes with
+  `gcc-c++`. Found by rerunning Epic-Drytu's Go test on Fedora 45
+  ([#16](https://github.com/lucas-gonzales-dev/pkgpls/pull/16)).
+- `tests/agents`: the tasks and the grader of the agent battery in the README, to run with any
+  agent CLI.
+
 ## 0.5.5 (2026-12-21)
 
 Most of this release comes from one pull request: adjenk ran the PyPI build test on Fedora 45

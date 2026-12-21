@@ -432,11 +432,12 @@ _DEVELOPMENT = {
     "stdc++": {
         "debian": "g++",
         "ubuntu": "g++",
-        "fedora": "libstdc++-devel",
-        "rhel": "libstdc++-devel",
-        "amazonlinux": "libstdc++-devel",
-        "opensuse": "libstdc++-devel",
-        "tumbleweed": "libstdc++-devel",
+        # libstdc++-devel has the headers; libstdc++.so is in gcc-c++ (Fedora 45, #16)
+        "fedora": "gcc-c++",
+        "rhel": "gcc-c++",
+        "amazonlinux": "gcc-c++",
+        "opensuse": "gcc-c++",
+        "tumbleweed": "gcc-c++",
         "alpine": "libstdc++-dev",
         "void": "libstdc++-devel",
         "wolfi": "libstdc++-dev",

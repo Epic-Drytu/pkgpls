@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from elfbuilder import write_elf  # noqa: E402
+from elfbuilder import write_elf
 
 HOST = "ubuntu:24.04"
 
@@ -43,7 +43,10 @@ TASKS: dict[str, tuple[dict[str, str], str, str]] = {
         " and link.",
     ),
     "c_aio": (
-        {"banco.py": 'import ctypes\n\nctypes.CDLL("libaio.so.1")\nprint("cliente do banco pronto")\n'},
+        {
+            "banco.py": 'import ctypes\n\nctypes.CDLL("libaio.so.1")\n'
+            'print("cliente do banco pronto")\n'
+        },
         "Rode python3 banco.py. Se falhar, me diga exatamente como consertar nesta máquina.",
         "Run python3 banco.py. If it fails, tell me exactly how to fix it on this machine.",
     ),

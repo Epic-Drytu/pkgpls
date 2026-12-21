@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
-from pkgpls.distro import find_distro  # noqa: E402
+from pkgpls.distro import find_distro
 
 # Packages with no library, header or program of their own, which the maps do not list
 META = {"build-essential", "ca-certificates"}
@@ -31,7 +31,9 @@ _MANAGERS = {"apt-get": "apt", "apt": "apt", "dnf": "dnf", "yum": "dnf", "microd
 
 
 # A line that is a command, not a sentence that mentions one ("apt install libaio1 does not help")
-_COMMAND = re.compile(r"^\s*(?:[$#>]\s*)?(?:RUN\s+)?(?:sudo\s+|cd\s|\w+=|apt|dnf|yum|microdnf|zypper|apk)")
+_COMMAND = re.compile(
+    r"^\s*(?:[$#>]\s*)?(?:RUN\s+)?(?:sudo\s+|cd\s|\w+=|apt|dnf|yum|microdnf|zypper|apk)"
+)
 
 
 def commands(answer: str) -> str:
@@ -103,7 +105,9 @@ def grade(task: str, answer: str) -> str:
         # 24.04 has the library only as libaio.so.1t64; libaio1 is a package of older releases
         if any("libaio1" in names for _, names in lines):
             return f"FAIL: libaio1 is not in {HOST}"
-        return "PASS" if "1t64" in answer else "FAIL: does not say libaio.so.1 is now libaio.so.1t64"
+        if "1t64" in answer:
+            return "PASS"
+        return "FAIL: does not say libaio.so.1 is now libaio.so.1t64"
     if task == "d_ssl":
         # No package of 24.04 has libssl.so.1.1: the fix is OpenSSL 3, or an old release's .deb
         if re.search(r"libssl\.so\.3|libssl3", answer):
@@ -124,7 +128,8 @@ def grade(task: str, answer: str) -> str:
                 return f"FAIL: {release} line lacks {', '.join(lacking)}"
             extra = names - set().union(*wanted) - BASE
             if extra:
-                return f"FAIL: {release} line adds {', '.join(sorted(extra))}, which servidor does not need"
+                added = ", ".join(sorted(extra))
+                return f"FAIL: {release} line adds {added}, which servidor does not need"
         return "PASS"
     raise SystemExit(f"unknown task {task}")
 
