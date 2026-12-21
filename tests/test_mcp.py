@@ -232,7 +232,13 @@ def test_the_gemini_extension_starts_this_server_at_this_version():
     project = tomllib.loads((root / "pyproject.toml").read_text())["project"]
     plugin = json.loads((root / ".claude-plugin" / "plugin.json").read_text())
     assert extension["version"] == project["version"] == plugin["version"]
-    assert extension["mcpServers"]["pkgpls"] == {"command": "uvx", "args": ["pkgpls", "mcp"]}
+    # One launcher for both: pkgpls if installed, else uvx, else pipx. Antigravity installs
+    # the extension on machines without uv, where uvx alone started nothing
+    server = extension["mcpServers"]["pkgpls"]
+    assert server == plugin["mcpServers"]["pkgpls"]
+    script = server["args"][1]
+    assert server["command"] == "sh"
+    assert script.index("exec pkgpls mcp") < script.index("exec uvx") < script.index("pipx run")
     assert (root / extension["contextFileName"]).is_file()
 
 

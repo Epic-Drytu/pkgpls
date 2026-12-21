@@ -6,6 +6,9 @@
   Linux and openSUSE: their `libstdc++-devel` has the headers, but `libstdc++.so` comes with
   `gcc-c++`. Found by rerunning Epic-Drytu's Go test on Fedora 45
   ([#16](https://github.com/lucas-gonzales-dev/pkgpls/pull/16)).
+- The Gemini extension and the Claude Code plugin start the MCP server the same way: `pkgpls` if
+  it is installed, else `uvx`, else `pipx run`. Installed into Antigravity (`agy plugin install`)
+  on a machine without uv, the extension's `uvx` started nothing, and nothing said so.
 - `tests/e2e/npm-source.sh` runs on Fedora and Alpine, by Epic-Drytu
   ([#18](https://github.com/lucas-gonzales-dev/pkgpls/pull/18)). Testing it on Alpine 3.25
   showed that npm 12 runs no install script unless `package.json` allows it, so the script
