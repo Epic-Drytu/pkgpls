@@ -352,7 +352,8 @@ def provider(name: str, distro: Distro) -> str | None:
         module = _headers().get(name.lower())
     else:
         module = name.removesuffix(".pc") if name.endswith(".pc") else _module_of(name)
-    return distro.packages.get(f"pc:{module}") or distro.packages.get(f"bin:{name}")
+    package = distro.packages.get(f"pc:{module}")
+    return package if package or _is_library(name) else distro.packages.get(f"bin:{name}")
 
 
 @dataclass(frozen=True)

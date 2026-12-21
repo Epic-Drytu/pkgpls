@@ -2,17 +2,17 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.lucas-gonzales-dev/pkgpls",
   "title": "pkgpls",
-  "description": "Paste a missing-library or build error, get the Linux package on 22 releases.",
+  "description": "Names the Linux package behind a failed command or build, checked and offline, on 22 releases.",
   "repository": {
     "url": "https://github.com/lucas-gonzales-dev/pkgpls",
     "source": "github"
   },
-  "version": "0.5.2",
+  "version": "0.5.3",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "pkgpls",
-      "version": "0.5.2",
+      "version": "0.5.3",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

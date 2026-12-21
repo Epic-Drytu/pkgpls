@@ -33,7 +33,7 @@ or a malicious package name into the shipped maps or the printed commands.
 | An installed package was tampered with in transit | The package manager checks each package's hash against an index signed by the distribution, and `verify` reports a repository where that check is off (`trusted=yes`, `gpgcheck=0`, `SigLevel = Never`) as unsigned. pkgpls does not scan packages with an antivirus: for packages signed by the distribution, the signature is the stronger check. |
 | A crafted command output tricks the hook into another install | The hook reads only the error patterns pkgpls knows, maps them through the shipped maps, and prints names that pass the package-name check. Output from a container or another machine gets no command for this one. |
 | A dependency of pkgpls is compromised | pkgpls has none at run time. The build backend is pinned. |
-| The package on PyPI differs from this repository | Builds are reproducible: `python -m build` gives the same wheel, byte for byte. Releases from GitHub Actions use trusted publishing, so no PyPI token is stored, and PyPI keeps attestations of where each file was built. |
+| The package on PyPI differs from this repository | Builds are reproducible: `python -m build` gives the same wheel, byte for byte. Each GitHub release names its commit and the hashes of its files. For now they are uploaded by hand, so PyPI has no attestations for them; the release workflow, which uses trusted publishing and adds them, is waiting for GitHub Actions to work again on this account. |
 | A workflow leaks or misuses its token | Actions are pinned by commit, permissions are read-only by default, checkouts do not keep credentials, and the workflows pass [zizmor](https://docs.zizmor.sh). |
 | The weekly map refresh brings in poisoned data | It only opens a pull request, which a maintainer reviews. Maps are built over HTTPS from the distros' own servers, and a map with too few libraries is refused. |
 
@@ -42,7 +42,7 @@ or a malicious package name into the shipped maps or the printed commands.
 Each GitHub release names the commit its PyPI files were built from. Build that commit and compare:
 
 ```bash
-pip download pkgpls==0.5.2 --no-deps -d from-pypi
+pip download pkgpls==0.5.3 --no-deps -d from-pypi
 git clone https://github.com/lucas-gonzales-dev/pkgpls && cd pkgpls
 git checkout <commit>  # the commit named in the release notes
 python -m build && sha256sum dist/*.whl ../from-pypi/*.whl

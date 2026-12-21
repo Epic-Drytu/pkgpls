@@ -714,3 +714,11 @@ def test_a_hostile_version_cannot_reach_the_terminal(capsys):
     cli.main(["find", "Package 'a' has version '\x1b[31m1', required version is '>= 2'"])
     out, err = capsys.readouterr()
     assert "\x1b" not in out + err
+
+
+def test_a_library_is_not_looked_for_among_the_programs(monkeypatch):
+    from pkgpls.distro import Table
+
+    table = Table(b"\nlibz.so.1\tz\n", programs="never read")
+    monkeypatch.setattr(Table, "_programs", property(lambda self: pytest.fail("read")))
+    assert provider("libnone.so.1", Distro("debian:13", table)) is None

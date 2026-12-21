@@ -7,9 +7,9 @@
 
 *pkgpls: therapy for your shared trauma.*
 
-**Your AI agent stops guessing Linux packages.** When a command fails for a missing library,
-header or module, the agent gets the real package for that distro, checked against the
-distribution's signed repositories, and installs it. Nobody pastes anything. By hand, paste the
+**Your AI agent stops guessing Linux packages.** When a command or a build fails for a
+missing library, header, module or program, the agent gets the real package for that distro,
+checked against the distribution's signed repositories, and installs it. Nobody pastes anything. By hand, paste the
 error and get the package on 22 Linux releases at once, offline.
 
 [![pkgpls MCP server on Glama](https://glama.ai/mcp/servers/lucas-gonzales-dev/pkgpls/badges/score.svg)](https://glama.ai/mcp/servers/lucas-gonzales-dev/pkgpls)
@@ -17,6 +17,8 @@ error and get the package on 22 Linux releases at once, offline.
 ![An agent's command fails for libfuse.so.2; pkgpls names libfuse2t64, checks it comes from Ubuntu's signed archive, the agent installs it and the app runs; a repository with signatures off makes it ask first](https://raw.githubusercontent.com/lucas-gonzales-dev/pkgpls/main/assets/demo.gif)
 
 ## What's new
+
+**0.5.3** is faster: `check` on PyQt6 went from 2.7 s to 1.0 s.
 
 **0.5.2** tells a library that is missing from one that is installed with a version the build does
 not take, and says so instead of naming the package you already have.
@@ -36,7 +38,7 @@ Update with `pipx upgrade pkgpls`. Everything is in the
 ## With an AI agent
 
 With the Claude Code plugin, nobody pastes an error. When a command Claude runs fails because a
-library, a header or a module is missing, the plugin's hook reads the output, names the package for
+library, a header, a module or a program is missing, the plugin's hook reads the output, names the package for
 this machine's release and checks where the package manager would take it from. Claude gets the
 verdict and the install command, installs the package, asking you as your permission settings say,
 and runs the command again.
@@ -83,7 +85,7 @@ Or by hand: see [Coding agents](#coding-agents).
 
 ## By hand
 
-A missing shared library, C header, pkg-config module or GLIBC version: `pkgpls` names the
+A missing shared library, C header, pkg-config module, program or GLIBC version: `pkgpls` names the
 package that each distro ships it in, and the command to install it.
 
 ```console
@@ -124,7 +126,7 @@ Better still, ask before it breaks:
 pipx install pkgpls
 ```
 
-Python 3.10 or newer, no dependencies, about 3 MB. It works offline, because the package maps ship
+Python 3.10 or newer, no dependencies, about 8 MB. It works offline, because the package maps ship
 with it. For Claude Code, add the plugin too: see [With an AI agent](#with-an-ai-agent).
 
 ## Why
@@ -145,7 +147,7 @@ it. `pkgpls` joins the two.
 ### `find`: what does this error want?
 
 It reads the errors of the loader, `ldd`, GCC, Clang, `ld`, pkg-config, CMake, autoconf, Meson,
-Cargo, R and pip builds, and the shell's `command not found`, in English or in 18 other languages
+Cargo, Go, R, pip, npm and Ruby gem builds, and the shell's `command not found`, in English or in 18 other languages
 (`comando não encontrado`, `erro fatal`). Give it a whole log: when the log has an error, only what the error names counts.
 
 ```console
@@ -244,8 +246,18 @@ pyenv and asdf build Python from source, and a module whose library is missing i
 $ ./configure | pkgpls find - --distro debian:13 --format packages
 libbz2-dev
 libffi-dev
-liblzma-dev
+libgdbm-compat-dev
 ...
+```
+
+A library can also be there and be the wrong version. Installing it again would change nothing, so
+no package is named:
+
+```console
+$ ./configure 2>&1 | pkgpls find -
+This build needs glib-2.0 >= 2.990, and 2.84.4 is installed. Installing its package again
+changes nothing unless the release has an update. Otherwise build a version of the project that
+accepts 2.84.4, use a release with a glib-2.0 that fits, or build glib-2.0 from source.
 ```
 
 Some libraries are gone from newer releases. Then no package will do, and pkgpls says so instead
@@ -360,8 +372,7 @@ It looks at the system it runs on and exits 1 when something is missing:
 FROM python:3.13-slim
 RUN apt-get update && apt-get install -y --no-install-recommends git libodbc2
 RUN pip install pyodbc
-RUN pip install git+https://github.com/lucas-gonzales-dev/pkgpls \
- && pkgpls check /usr/local/lib/python3.13/site-packages
+RUN pip install pkgpls && pkgpls check /usr/local/lib/python3.13/site-packages
 ```
 
 ### pre-commit
@@ -372,7 +383,7 @@ binary), with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/lucas-gonzales-dev/pkgpls
-    rev: v0.5.2
+    rev: v0.5.3
     hooks:
       - id: pkgpls-check
         args: [.venv]
@@ -383,7 +394,7 @@ repos:
 The report also goes to the job summary:
 
 ```yaml
-- uses: lucas-gonzales-dev/pkgpls@main # pin a commit or a release
+- uses: lucas-gonzales-dev/pkgpls@v0.5.3
   with:
     paths: .venv
     distro: debian:13
@@ -445,8 +456,8 @@ is tested with the official MCP SDK in both. Agents without MCP can use the comm
 in your `AGENTS.md` or `CLAUDE.md`:
 
 ```markdown
-When a shared library, a C header, a pkg-config module or a GLIBC version is missing, do not guess
-the package and do not ask me to paste the error. Pipe the output to
+When a shared library, a C header, a pkg-config module, a program or a GLIBC version is missing, do
+not guess the package and do not ask me to paste the error. Pipe the output to
 `pkgpls find - --format json`, then run `pkgpls verify <packages> --format json`. Install the
 packages it calls official, run the command again, and ask me before installing any other. Before
 you write the system packages of a Dockerfile, run
@@ -596,7 +607,7 @@ In clean images, asking which package has a file:
 | | `apt-file` (Debian 13) | `dnf provides` (Fedora 45) | `pkgpls` |
 |---|---|---|---|
 | Before the first answer | 51 MB download, 12 s | 39 s, 256 MB of cache | nothing |
-| Each answer | 1.3 s | 7 s for a header | 0.15 s |
+| Each answer | 1.3 s | 7 s for a header | 0.35 s |
 | Distros per answer | 1 | 1 | 22 |
 | `openssl/ssl.h` | 3 candidates, sorted by name | `mingw32-openssl` first | `libssl-dev`, `openssl-devel`, ... |
 
@@ -604,15 +615,15 @@ They have a list of every file, which `pkgpls` does not. Use them for anything e
 
 ### Speed
 
-Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
+Median of 5 runs on a 4-core machine in everyday use, against running `ldd` on each native file:
 
 | | Native files | `pkgpls check` | `ldd` |
 |---|---|---|---|
-| pyodbc | 1 | 0.09 s | 0.01 s |
-| pillow | 26 | 0.12 s | 0.13 s |
-| opencv-python | 39 | 0.11 s | 0.21 s |
-| PyQt6-Qt6 | 255 | 0.28 s | 2.05 s |
-| vtk | 376 | 0.21 s | 2.81 s |
+| pyodbc | 1 | 0.21 s | 0.01 s |
+| pillow | 26 | 0.30 s | 0.33 s |
+| opencv-python | 39 | 0.36 s | 0.56 s |
+| PyQt6-Qt6 | 255 | 1.10 s | 5.06 s |
+| vtk | 376 | 0.58 s | 6.94 s |
 
 ## Limits
 
@@ -637,13 +648,8 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
 
 Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/pkgpls/discussions/8):
 
-- **0.5.1:** build errors of R, Python, npm, Ruby and Rust packages, measured in clean images
-  ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)); CXXABI and GCC
-  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); `_dbm` and `_gdbm` ([#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1)); Go with cgo
-  ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11)); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)).
-- **0.5.2:** libraries with a version the build does not take.
 - **0.6:** maps refreshed every week again.
-- **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
+- **0.7:** devcontainer feature ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 
 New here? Four small first PRs, in shell only: run the build tests of [Python](https://github.com/lucas-gonzales-dev/pkgpls/issues/12), [npm](https://github.com/lucas-gonzales-dev/pkgpls/issues/13),
 [Ruby](https://github.com/lucas-gonzales-dev/pkgpls/issues/14) or [Go](https://github.com/lucas-gonzales-dev/pkgpls/issues/15) packages on Fedora or Alpine. Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).

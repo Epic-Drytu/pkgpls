@@ -270,3 +270,40 @@ def test_x86_64_and_cpus_without_a_port_keep_the_map(monkeypatch):
     distro.machine_arch.cache_clear()
     assert distro.find_distro("debian:13").packages["libx.so.1"] == "x1-arm"
     distro.machine_arch.cache_clear()
+
+
+LINES = b"\nliba.so.1\ta1\nliba.so.2\ta2\nliba.so.9\tnot; valid\nlibab.so.7\tab\nlibb.so.1\tb\n"
+
+
+@pytest.mark.parametrize(
+    ("changes", "newest"),
+    [
+        (None, "liba.so.2"),
+        (b"", "liba.so.2"),
+        (b"liba.so.2\t-", "liba.so.1"),
+        (b"liba.so.10\ta10", "liba.so.10"),
+        (b"liba.so.1\t-\nliba.so.2\t-", None),
+    ],
+)
+def test_naming_a_library_does_not_parse_the_whole_map(changes, newest):
+    table = Table(LINES)
+    packages = table if changes is None else distro.Port(changes, table)
+    found = Distro("debian:13", packages)
+    assert found.library_named("a") == newest
+    assert found.library_named("nothing") is None
+    assert "_all" not in vars(table)
+
+
+def test_a_map_is_read_once(monkeypatch):
+    read = []
+    real = distro.gzip.decompress
+    monkeypatch.setattr(distro.gzip, "decompress", lambda data: read.append(1) or real(data))
+    first = distro.find_distro("debian:13").packages["libGL.so.1"]
+    assert distro.find_distro("debian").packages["libGL.so.1"] == first
+    assert len(read) == 1
+
+
+def test_a_map_that_changed_is_read_again(tmp_path):
+    before = distro.find_distro("debian:13").packages["libGL.so.1"]
+    write_map(distro.DATA / "debian-13.txt.gz", {"libGL.so.1": "another-package"})
+    assert before != distro.find_distro("debian:13").packages["libGL.so.1"] == "another-package"

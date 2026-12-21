@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.3 (2026-12-21)
+
+- Faster when a release lacks some of the libraries: each map is opened once, not once per missing
+  library, and a library is looked up by its name instead of reading the whole map. `check` on
+  PyQt6 (255 native files) went from 2.7 s to 1.0 s, with the same output.
+- The README, the package description, the plugin, the extension and the registry entry say what
+  pkgpls does today. The speed table was measured again: `find` takes about 0.35 s, not the 0.15 s
+  that it said, and the package takes about 8 MB, not 3.
+- A test keeps the version that every page names, and some of the README's examples, in step.
+
 ## 0.5.2 (2026-12-21)
 
 - The README, and so the page on PyPI, says what is new.

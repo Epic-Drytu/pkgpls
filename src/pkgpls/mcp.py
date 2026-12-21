@@ -46,7 +46,7 @@ _READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": F
 TOOLS: list[dict[str, Any]] = [
     {
         "name": "find_package",
-        "title": "Package for a missing library, header or module",
+        "title": "Package for a missing library, header, module or program",
         "description": (
             "Name the Linux package that provides what an error says is missing. Use it instead "
             "of guessing package names, apt-file, dnf provides or a web search, and before "

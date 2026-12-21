@@ -123,9 +123,9 @@ class Table(Mapping[str, str]):
         names = []
         while start >= 0 and self._lines.startswith(prefix.encode(), start + 1):
             end = self._lines.index(b"\n", start + 1)
-            names.append(self._lines[start + 1 : end].decode().partition("\t")[0])
+            names.append(self._lines[start + 1 : end].decode(errors="replace").partition("\t")[0])
             start = end
-        return names
+        return [name for name in names if name in self]
 
     @cached_property
     def _programs(self) -> Table:
@@ -164,6 +164,10 @@ class Port(Mapping[str, str]):
         }
         self._base = base
 
+    def starting_with(self, prefix: str) -> list[str]:
+        names = {*names_starting_with(self._base, prefix), *self._changes}
+        return [name for name in names if name.startswith(prefix) and name in self]
+
     def __getitem__(self, name: str) -> str:
         package = self._changes.get(name)
         if package == "-":
@@ -176,6 +180,12 @@ class Port(Mapping[str, str]):
 
     def __len__(self) -> int:
         return sum(1 for _ in self)
+
+
+def names_starting_with(packages: Mapping[str, str], prefix: str) -> list[str]:
+    if isinstance(packages, Table | Port):
+        return packages.starting_with(prefix)
+    return [name for name in packages if name.startswith(prefix)]
 
 
 @dataclass(frozen=True)
@@ -207,7 +217,7 @@ class Distro:
             return name if name in self.packages else None
         prefix = f"lib{name}.so."
         versions = [
-            library.removeprefix(prefix) for library in self.packages if library.startswith(prefix)
+            library.removeprefix(prefix) for library in names_starting_with(self.packages, prefix)
         ]
         numbered = [version for version in versions if _NUMBERED.fullmatch(version)]
         newest = max(numbered, key=lambda v: [int(part) for part in v.split(".")], default=None)
@@ -255,8 +265,8 @@ def find_distro(wanted: str, arch: str | None = None) -> Distro:
         ):
             file = f"{candidate.replace(':', '-')}.txt.gz"
             programs = DATA / "programs" / file
-            table, versions = read_table(DATA / file, programs=programs)
-            versions = _with_gcc(versions)
+            changed = (DATA / file).stat().st_mtime_ns
+            table, versions = _read_map(DATA / file, programs, changed)
             cpu = arch or machine_arch()
             port = DATA / cpu / file
             if re.fullmatch(r"\w+", cpu) and port.is_file():
@@ -273,6 +283,13 @@ def read_table(
     header, _, lines = gzip.decompress(path.read_bytes()).partition(b"\n")
     table = Table(b"\n" + lines, valid, programs)
     return table, dict(item.split("=") for item in header.decode().split())
+
+
+@functools.cache
+def _read_map(path: Path, programs: Path, changed: int) -> tuple[Table, dict[str, str]]:
+    """Once per process, as one missing library is looked up in every release."""
+    table, versions = read_table(path, programs=programs)
+    return table, _with_gcc(versions)
 
 
 def _sort_key(distro: str) -> tuple[str, list[int]]:

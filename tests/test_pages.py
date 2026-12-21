@@ -1,0 +1,49 @@
+"""What the public pages say is what this version is."""
+
+import json
+import re
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parent.parent
+VERSION = re.search(r'^version = "(.+)"', (ROOT / "pyproject.toml").read_text(), re.M)[1]
+README = (ROOT / "README.md").read_text()
+
+
+def test_every_manifest_has_this_version():
+    server = json.loads((ROOT / "server.json").read_text())
+    versions = [server["version"], *(package["version"] for package in server["packages"])]
+    for name in (".claude-plugin/plugin.json", "gemini-extension.json"):
+        versions.append(json.loads((ROOT / name).read_text())["version"])
+    assert set(versions) == {VERSION}
+    assert len(server["description"]) <= 100  # the registry's limit
+
+
+def test_the_docs_pin_and_present_this_version():
+    pins = re.findall(r"(?:rev: v|pkgpls@v|pkgpls==)([\d.]+\d)", README)
+    pins += re.findall(r"pkgpls==([\d.]+\d)", (ROOT / "SECURITY.md").read_text())
+    assert pins and set(pins) == {VERSION}
+    assert f"**{VERSION}**" in README.partition("## What's new")[2].partition("\n## ")[0]
+    assert re.search(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(), re.M)[1] == VERSION
+
+
+@pytest.mark.parametrize(
+    ("args", "command"),
+    [
+        (["find", "libssl.so.1.1", "--distro", "ubuntu:24.04"], "pkgpls find libssl.so.1.1"),
+        (["find", "sodium.h", "--distro", "rockylinux:9"], "pkgpls find sodium.h"),
+        (
+            ["find", "ImportError: libcudnn.so.9: cannot open shared object file"],
+            'pkgpls find "ImportError: libcudnn',
+        ),
+    ],
+)
+def test_the_readme_shows_what_the_command_prints(args, command, capsys, monkeypatch):
+    from pkgpls import cli
+
+    monkeypatch.setattr(sys, "argv", ["pkgpls"])
+    cli.main(args)
+    shown = README.partition(f"$ {command}")[2].partition("\n")[2].partition("```")[0]
+    assert shown.split() == capsys.readouterr().out.split()
