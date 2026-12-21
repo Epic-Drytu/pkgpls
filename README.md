@@ -627,7 +627,8 @@ Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/p
 - **0.6:** libraries with a version the build does not take (done); maps refreshed every week again.
 - **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 
-Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).
+New here? Four small first PRs, in shell only: run the build tests of [Python](https://github.com/lucas-gonzales-dev/pkgpls/issues/12), [npm](https://github.com/lucas-gonzales-dev/pkgpls/issues/13),
+[Ruby](https://github.com/lucas-gonzales-dev/pkgpls/issues/14) or [Go](https://github.com/lucas-gonzales-dev/pkgpls/issues/15) packages on Fedora or Alpine. Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).
 
 ## Contributing
 
