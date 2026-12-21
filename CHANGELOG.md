@@ -6,6 +6,10 @@
   Linux and openSUSE: their `libstdc++-devel` has the headers, but `libstdc++.so` comes with
   `gcc-c++`. Found by rerunning Epic-Drytu's Go test on Fedora 45
   ([#16](https://github.com/lucas-gonzales-dev/pkgpls/pull/16)).
+- `tests/e2e/npm-source.sh` runs on Fedora and Alpine, by Epic-Drytu
+  ([#18](https://github.com/lucas-gonzales-dev/pkgpls/pull/18)). Testing it on Alpine 3.25
+  showed that npm 12 runs no install script unless `package.json` allows it, so the script
+  passed without building anything; it now allows the package under test.
 - `tests/agents`: the tasks and the grader of the agent battery in the README, to run with any
   agent CLI.
 

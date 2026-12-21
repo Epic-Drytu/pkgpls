@@ -35,8 +35,10 @@ for p in $packages; do
     got="" status=""
     for round in 1 2 3 4 5; do
         rm -rf /tmp/app && mkdir /tmp/app
+        # npm 12 runs no install script unless package.json allows it: allow the one under test
+        printf '{"allowScripts": {"%s": true}}\n' "$p" >/tmp/app/package.json
         # Native code built here, not a prebuilt binary downloaded by an install script
-        (cd /tmp/app && npm install --no-audit --no-fund --build-from-source "$p") \
+        (cd /tmp/app && npm_config_build_from_source=true npm install --no-audit --no-fund "$p") \
             >/tmp/log 2>&1 && status="OK rounds=$round" && break
         cp /tmp/log "$logs/$p.$round.log"
         new=""
