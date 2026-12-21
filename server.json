@@ -7,12 +7,12 @@
     "url": "https://github.com/lucas-gonzales-dev/pkgpls",
     "source": "github"
   },
-  "version": "0.5.3",
+  "version": "0.5.4",
   "packages": [
     {
       "registryType": "pypi",
       "identifier": "pkgpls",
-      "version": "0.5.3",
+      "version": "0.5.4",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

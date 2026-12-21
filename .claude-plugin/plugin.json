@@ -1,7 +1,7 @@
 {
   "name": "pkgpls",
   "displayName": "pkgpls",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "When a command or a build fails for a missing Linux library, header, module or program, names the package, checks that it comes from the distribution's signed repositories, and gives Claude the install command.",
   "author": {
     "name": "lucas-gonzales-dev",
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v pkgpls-hook >/dev/null 2>&1 || exit 0; exec pkgpls-hook",
+            "command": "PATH=\"$PATH:$HOME/.local/bin\"; command -v pkgpls-hook >/dev/null 2>&1 || exit 0; exec pkgpls-hook",
             "timeout": 60
           }
         ]
@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v pkgpls-hook >/dev/null 2>&1 || exit 0; exec pkgpls-hook",
+            "command": "PATH=\"$PATH:$HOME/.local/bin\"; command -v pkgpls-hook >/dev/null 2>&1 || exit 0; exec pkgpls-hook",
             "timeout": 60
           }
         ]
@@ -39,8 +39,8 @@
   },
   "mcpServers": {
     "pkgpls": {
-      "command": "pkgpls",
-      "args": ["mcp"]
+      "command": "sh",
+      "args": ["-c", "PATH=\"$PATH:$HOME/.local/bin\"; exec pkgpls mcp"]
     }
   }
 }

@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.5.4 (2026-12-21)
 
+- The Claude Code plugin finds pkgpls in `~/.local/bin`, where pipx puts it, also when the PATH
+  lacks it. In a desktop app opened before that directory existed, the MCP server failed to start
+  and the hook did nothing, without a word.
+- Reads a header that was looked for and is not there: `ls: cannot access '/usr/include/gdbm.h'`.
+  Agents look before they compile, and in the first test with a real session the hook saw that
+  output and said nothing.
 - Reads the message that Ubuntu's interactive shell prints for a missing program, in any
   language: `Command 'pipx' not found, but can be installed with:`. A typo (`did you mean`) is
   not taken for one.

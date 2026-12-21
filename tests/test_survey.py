@@ -744,3 +744,42 @@ def test_a_typo_is_not_a_missing_program():
     typo = "Command 'gti' not found, did you mean:\n  command 'git' from deb git (1:2.43.0)\n"
     typo += "Try: sudo apt install <deb name>"
     assert survey.errors_in(typo, probes=False) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        # What a Claude Code session ran on Ubuntu in Portuguese, before compiling anything
+        (
+            "ls: não foi possível acessar '/usr/include/gdbm.h': Arquivo ou diretório inexistente",
+            "gdbm.h",
+        ),
+        (
+            "ls: cannot access '/usr/include/openssl/ssl.h': No such file or directory",
+            "openssl/ssl.h",
+        ),
+        (
+            "cat: /usr/include/x86_64-linux-gnu/curl/curl.h: No such file or directory",
+            "curl/curl.h",
+        ),
+        ("cat: /usr/include/zlib.h: No such file or directory", "zlib.h"),
+    ],
+)
+def test_a_header_looked_for_and_not_there(text, name):
+    from pkgpls import hook
+
+    assert survey.errors_in(text, probes=False) == [name] == names_in(text)
+    assert hook.might_be_missing(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "ls: cannot access '/home/me/app/include/app.h': No such file or directory",
+        "ls: cannot access '/usr/include/*.h': No such file or directory",
+        "ls: cannot access '/etc/app.conf': No such file or directory",
+        "/usr/include/zlib.h",
+    ],
+)
+def test_other_files_not_there_are_not_headers_of_a_package(text):
+    assert survey.errors_in(text, probes=False) == []

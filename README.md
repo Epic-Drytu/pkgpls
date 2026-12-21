@@ -18,6 +18,10 @@ error and get the package on 22 Linux releases at once, offline.
 
 ## What's new
 
+**0.5.4** comes from watching a real Claude Code session: it reads the header an agent looks for
+before compiling (`ls: cannot access '/usr/include/gdbm.h'`), Ubuntu's `Command 'gcc' not found,
+but can be installed with`, and the plugin finds pkgpls when a desktop app's PATH lacks it.
+
 **0.5.3** is faster: `check` on PyQt6 went from 2.7 s to 1.0 s.
 
 **0.5.2** tells a library that is missing from one that is installed with a version the build does
@@ -383,7 +387,7 @@ binary), with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/lucas-gonzales-dev/pkgpls
-    rev: v0.5.3
+    rev: v0.5.4
     hooks:
       - id: pkgpls-check
         args: [.venv]
@@ -394,7 +398,7 @@ repos:
 The report also goes to the job summary:
 
 ```yaml
-- uses: lucas-gonzales-dev/pkgpls@v0.5.3
+- uses: lucas-gonzales-dev/pkgpls@v0.5.4
   with:
     paths: .venv
     distro: debian:13

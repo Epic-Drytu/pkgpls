@@ -26,6 +26,6 @@ body:
     id: version
     attributes:
       label: pkgpls version and distro
-      placeholder: pkgpls 0.5.3 on fedora:45
+      placeholder: pkgpls 0.5.4 on fedora:45
     validations:
       required: true

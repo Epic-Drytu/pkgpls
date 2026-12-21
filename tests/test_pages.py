@@ -2,6 +2,7 @@
 
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -48,3 +49,26 @@ def test_the_readme_shows_what_the_command_prints(args, command, capsys, monkeyp
     cli.main(args)
     shown = README.partition(f"$ {command}")[2].partition("\n")[2].partition("```")[0]
     assert shown.split() == capsys.readouterr().out.split()
+
+
+def test_the_plugin_finds_what_pipx_installed_when_path_lacks_it(tmp_path):
+    """A desktop app opened before ~/.local/bin existed does not have it in PATH."""
+    programs = tmp_path / ".local" / "bin"
+    programs.mkdir(parents=True)
+    for name in ("pkgpls", "pkgpls-hook"):
+        (programs / name).write_text(f'#!/bin/sh\necho "{name} $*"\n')
+        (programs / name).chmod(0o755)
+    env = {"PATH": "/usr/bin:/bin", "HOME": str(tmp_path)}
+    plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())
+
+    server = plugin["mcpServers"]["pkgpls"]
+    commands = [[server["command"], *server["args"]]]
+    for event in ("PostToolUse", "PostToolUseFailure"):
+        commands.append(["sh", "-c", plugin["hooks"][event][0]["hooks"][0]["command"]])
+    said = [subprocess.run(c, env=env, capture_output=True, text=True).stdout for c in commands]
+    assert [line.strip() for line in said] == ["pkgpls mcp", "pkgpls-hook", "pkgpls-hook"]
+
+    # Without pkgpls the hook stays quiet
+    env["HOME"] = "/nonexistent"
+    quiet = subprocess.run(commands[1], env=env, capture_output=True, text=True)
+    assert (quiet.returncode, quiet.stdout, quiet.stderr) == (0, "", "")

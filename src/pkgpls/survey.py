@@ -82,6 +82,10 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"({_LIBRARY}) => not found", "{}"),  # ldd
         (rf"fatal error: ({_HEADER}): No such file", "{}"),  # GCC
         (rf"fatal error: {_QUOTE}({_HEADER}){_QUOTE} file not found", "{}"),  # Clang
+        (  # ls or cat, as an agent looks for a header before it compiles
+            rf"/usr/include/(?:[\w]+-linux-[\w]+/)?({_HEADER}){_QUOTE}?: No such file or directory",
+            "{}",
+        ),
         (rf"cannot find -l({_MODULE})", "-l{}"),  # ld
         (rf"unable to find library -l({_MODULE})", "-l{}"),  # lld
         (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} not found(?:, | \()tried pkg", "{}.pc"),  # Meson
