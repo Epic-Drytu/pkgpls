@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 (2026-12-21)
+
+- The README, and so the page on PyPI, says what is new.
 
 - Tells a library that is missing from one that is there with a version the build does not take.
   pkgconf's `Package 'glib-2.0' has version '2.84.4', required version is '>= 2.990'` got no

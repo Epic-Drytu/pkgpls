@@ -42,7 +42,7 @@ or a malicious package name into the shipped maps or the printed commands.
 Each GitHub release names the commit its PyPI files were built from. Build that commit and compare:
 
 ```bash
-pip download pkgpls==0.5.1 --no-deps -d from-pypi
+pip download pkgpls==0.5.2 --no-deps -d from-pypi
 git clone https://github.com/lucas-gonzales-dev/pkgpls && cd pkgpls
 git checkout <commit>  # the commit named in the release notes
 python -m build && sha256sum dist/*.whl ../from-pypi/*.whl

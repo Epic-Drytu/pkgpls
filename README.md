@@ -16,6 +16,23 @@ error and get the package on 22 Linux releases at once, offline.
 
 ![An agent's command fails for libfuse.so.2; pkgpls names libfuse2t64, checks it comes from Ubuntu's signed archive, the agent installs it and the app runs; a repository with signatures off makes it ask first](https://raw.githubusercontent.com/lucas-gonzales-dev/pkgpls/main/assets/demo.gif)
 
+## What's new
+
+**0.5.2** tells a library that is missing from one that is installed with a version the build does
+not take, and says so instead of naming the package you already have.
+
+**0.5.1** reads far more failures, each measured by building from source in clean images:
+
+- R, Python, npm, Ruby, Rust and Go packages, and Python itself, down to `_dbm` and `_gdbm`.
+- Missing programs, such as `protoc: command not found`, and errors in 19 languages.
+- ARM64, from the ARM64 index of 21 releases.
+- `CXXABI` and `GCC` symbol versions, besides GLIBC and GLIBCXX: the same verdict as `ldd` 5280
+  times out of 5280.
+- Cursor and VS Code in one click, a Gemini CLI extension and a pre-commit hook.
+
+Update with `pipx upgrade pkgpls`. Everything is in the
+[changelog](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/CHANGELOG.md).
+
 ## With an AI agent
 
 With the Claude Code plugin, nobody pastes an error. When a command Claude runs fails because a
@@ -355,7 +372,7 @@ binary), with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/lucas-gonzales-dev/pkgpls
-    rev: v0.5.1
+    rev: v0.5.2
     hooks:
       - id: pkgpls-check
         args: [.venv]
@@ -624,7 +641,8 @@ Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/p
   ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)); CXXABI and GCC
   symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); `_dbm` and `_gdbm` ([#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1)); Go with cgo
   ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11)); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)).
-- **0.6:** libraries with a version the build does not take (done); maps refreshed every week again.
+- **0.5.2:** libraries with a version the build does not take.
+- **0.6:** maps refreshed every week again.
 - **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 
 New here? Four small first PRs, in shell only: run the build tests of [Python](https://github.com/lucas-gonzales-dev/pkgpls/issues/12), [npm](https://github.com/lucas-gonzales-dev/pkgpls/issues/13),
