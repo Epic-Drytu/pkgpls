@@ -1,6 +1,6 @@
 {
   "name": "pkgpls",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "description": "When a command or a build fails for a missing Linux library, header, module or program, names the package for 22 Linux releases from their official indexes, and checks it comes from the distribution's signed repositories.",
   "mcpServers": {
     "pkgpls": {

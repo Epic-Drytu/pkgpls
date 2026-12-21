@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.6 (2026-12-21)
 
 - `-lstdc++` (a cgo package wrapping C++, such as grocksdb) is `gcc-c++` on Fedora, RHEL, Amazon
   Linux and openSUSE: their `libstdc++-devel` has the headers, but `libstdc++.so` comes with

@@ -18,6 +18,12 @@ error and get the package on 22 Linux releases at once, offline.
 
 ## What's new
 
+**0.5.6** answers `gcc-c++` for `-lstdc++` on Fedora, RHEL, Amazon Linux and openSUSE (found
+rerunning Epic-Drytu's Go test), reads pkgconf's short `Package 'gdk-3.0' not found`, and starts
+faster: the first `find --distro` of a session went from 1.7 s to 0.25 s on a cold disk. The
+Gemini extension and the Claude Code plugin now start without uv. How much it helps agents:
+[docs/benchmark.md](docs/benchmark.md).
+
 **0.5.5** comes from a stranger's pull request: adjenk ran the PyPI build test on Fedora 45 and
 wrote down each wrong answer, and all four are fixed (`cairo-gobject.h`, `-lltdl`, mysqlclient's
 alternatives, M2Crypto). It also reads a package name the package manager no longer knows
@@ -389,7 +395,7 @@ binary), with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/lucas-gonzales-dev/pkgpls
-    rev: v0.5.5
+    rev: v0.5.6
     hooks:
       - id: pkgpls-check
         args: [.venv]
@@ -400,7 +406,7 @@ repos:
 The report also goes to the job summary:
 
 ```yaml
-- uses: lucas-gonzales-dev/pkgpls@v0.5.5
+- uses: lucas-gonzales-dev/pkgpls@v0.5.6
   with:
     paths: .venv
     distro: debian:13
