@@ -28,6 +28,16 @@ SHELLS = {"Bash", "run_shell_command"}  # the second in Gemini CLI and Qwen Code
 # Words that every error the reader knows contains (a test holds them to that). Output without
 # any of them is answered before the package maps are loaded: most commands are fine.
 SIGNS = (
+    "locate package",
+    "-E ended with return code",
+    "no installation candidate",
+    "is not available, but",
+    "No match for argument",
+    "Unable to find a match",
+    "No provider of ",
+    "no such package",
+    "target not found",
+    "in repository pool",
     "cannot open shared object file",
     "Error loading shared library",
     "not found",
@@ -88,8 +98,13 @@ SOURCE = re.compile(
 )
 MAX_SOURCES, MAX_SOURCE_READ = 20, 1024 * 1024
 _QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
-_SEARCHES = {"grep", "rg", "git"}
-_READERS = _SEARCHES | {"cd", "cat", "head", "tail", "sed", "awk", "cut", "sort", "uniq", "wc"}
+# gh shows issues and pull requests, which quote errors from logs that are not this machine's
+_SEARCHES = {"grep", "rg", "git", "gh"}
+_READERS = _SEARCHES | {
+    *("cd", "cat", "zcat", "head", "tail", "sed", "awk", "cut", "sort", "uniq", "wc", "ls"),
+    *("echo", "printf", "for", "do", "done", "diff", "find", "tr"),
+}
+_ASSIGNMENT = re.compile(r"^\w+=\S*$")
 _LOG = re.compile(r"\.(?:log|txt|out|err)\b")
 
 
@@ -184,7 +199,9 @@ def _failed(payload: Mapping[str, Any], output: str) -> bool:
 def _searches_source(command: str) -> bool:
     """grep, rg and git show lines of files; a log is the one file whose errors are real."""
     parts = re.split(r"[;|&\n]+", _QUOTED.sub("_", command))
-    programs = {part.split()[0] for part in parts if part.strip()}
+    # R=/some/dir; cd $R; grep ...: the assignments run nothing
+    words = [[w for w in part.split() if not _ASSIGNMENT.match(w)] for part in parts]
+    programs = {w[0].rpartition("/")[2] for w in words if w}
     return bool(programs & _SEARCHES) and programs <= _READERS and not _LOG.search(command)
 
 
@@ -236,20 +253,38 @@ def _context(names: Sequence[str], command: str) -> str:
             " package and its install command for that system."
         )
     from .distro import find_distro
-    from .survey import is_symbol_version, pip_packages, provider, version_advice
+    from .survey import (
+        instead,
+        is_symbol_version,
+        one_of_each,
+        pip_packages,
+        provider,
+        version_advice,
+    )
 
     distro = find_distro(release)
+    names = one_of_each(names, distro)
     versions = [name for name in names if is_symbol_version(name)]
     names = [name for name in names if name not in versions]
     found = {name: package for name in names if (package := provider(name, distro))}
     pip = {name: choices for name in names if name not in found and (choices := pip_packages(name))}
-    if not found and not pip and not versions:
+    renamed = [name for name in names if name.startswith("package:") and name not in found]
+    others = {name: other for name in renamed if (other := instead(name, distro))}
+    if not found and not pip and not versions and not others:
         return ""
     lines = [lead]
     lines += [f"{name} is missing on {distro.id}. {version_advice(name)}" for name in versions]
+    lines += [
+        f"No package of {distro.id} has what {_plain(name)} has. {distro.id} has {other.library}"
+        f" ({other.package}) instead: a program built for the old one does not run with it, and"
+        " a build from source may."
+        for name, other in others.items()
+    ]
     if found:
         lines.append(
-            f"On {distro.id}: " + "; ".join(f"{n} is in {p}" for n, p in found.items()) + "."
+            f"On {distro.id}: "
+            + "; ".join(f"{_plain(n)} is in {p}" for n, p in found.items())
+            + "."
         )
         lines += _verdict(distro.install_command(found.values(), unattended=True), found.values())
     for name, choices in pip.items():
@@ -301,7 +336,13 @@ def _as_root(command: str) -> str:
 
 
 def _list(names: Sequence[str]) -> str:
-    return ", ".join(names[:20]) + (f" and {len(names) - 20} more" if len(names) > 20 else "")
+    return ", ".join(map(_plain, names[:20])) + (
+        f" and {len(names) - 20} more" if len(names) > 20 else ""
+    )
+
+
+def _plain(name: str) -> str:
+    return name.removeprefix("package:").removeprefix("bin:")
 
 
 def _is(names: Sequence[str]) -> str:

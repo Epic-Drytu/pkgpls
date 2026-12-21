@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from .distro import HEADERS, PACKAGES, Distro, Table, read_table
+from . import distro as distro_module
+from .distro import HEADERS, PACKAGES, Distro, Table, find_distro, read_table, supported
 from .english import in_english
 from .scan import ScanResult, find_too_new, parse_version, scan
 
@@ -20,6 +22,8 @@ _HEADER = r"[\w./+-]+\.(?:h|hh|hpp|hxx)"
 _MODULE = r"[\w.+-]+"
 _CONFIG = r"[\w.+-]+?[-_]config"  # gsl-config, mysql_config
 _PROGRAM = r"[\w+-]+"
+_PACKAGE = r"[A-Za-z0-9][\w.+-]*(?<![.])"
+_LOOKS_PACKAGED = re.compile(r"^lib|[-\d]")  # libasound2, zlib1g-dev, openssl-devel
 _QUOTE = "[\"'`\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
 _VERSION = re.compile(r"(?<!\w)(GLIBC|GLIBCXX|CXXABI|GCC)_(\d+(?:\.\d+)+)")
 
@@ -80,6 +84,10 @@ def _cmake_tool(name: str) -> str:
 
 def _linked(names: str) -> str:
     return " ".join(f"-l{name}" for name in names.split(", "))
+
+
+def _package_names(names: str) -> str:
+    return " ".join(f"package:{name}" for name in names.split())
 
 
 # How loaders, compilers, linkers and pkg-config say that something is missing.
@@ -174,6 +182,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
             "-l{}",
         ),
         (r"RequiredDependencyException: (\w+)", _pillow_dependency),
+        # M2Crypto runs gcc -E on OpenSSL's headers and keeps gcc's own message to itself
+        (r"RuntimeError: (gcc) -E ended with return code [1-9]", "openssl/ssl.h"),
         # Ruby gems: rmagick
         (r"Can't find the (ImageMagick) library", "MagickCore.pc"),
         (rf"error: ({_MODULE}) is not installed or not in path", "{}.pc"),
@@ -202,6 +212,19 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         ),
         (rf"No module named {_QUOTE}(_(?:{_IMPORTED})|readline|zlib){_QUOTE}", _python_module),
         # ctypes and cffi, which take Windows-style names such as gobject-2.0-0 too
+        # Package managers, given a name that another release or distro uses
+        (rf"Unable to locate package ({_PACKAGE})", "package:{}"),  # apt
+        (
+            rf"Package '?({_PACKAGE})'? (?:has no installation candidate|is not available, but)",
+            "package:{}",
+        ),
+        (rf"No match for argument: ({_PACKAGE})", "package:{}"),  # dnf
+        (rf"Unable to find a match: ({_PACKAGE}(?: {_PACKAGE}){{0,50}})", _package_names),
+        (rf"No package ({_PACKAGE}) available", "package:{}"),  # yum
+        (rf"No provider of '({_PACKAGE})' found", "package:{}"),  # zypper
+        (rf"(?<![\w.+-])({_PACKAGE}) \(no such package\):", "package:{}"),  # apk
+        (rf"target not found: ({_PACKAGE})", "package:{}"),  # pacman
+        (rf"Package '({_PACKAGE})' not found in repository pool", "package:{}"),  # xbps
         (rf"cannot load library {_QUOTE}({_DOTTED}){_QUOTE}", _library_file),
         (rf"no library called {_QUOTE}({_DOTTED}){_QUOTE} was found", _library_file),
     )
@@ -313,6 +336,15 @@ def names_in(text: str) -> list[str]:
         # A whole build log also names many files that are fine, so plain names are the last resort.
         matches = _NAMES.finditer(text)
         found = [m[0] for m in matches if not m["library"] or _is_library(m["library"])]
+    if not found and re.fullmatch(
+        rf"\s*(?:package:)?{_PACKAGE}(?:\s+(?:package:)?{_PACKAGE}){{0,50}}\s*", text
+    ):
+        # Only names, as an agent lists the packages it wants: each has to be a package somewhere
+        # A lone ordinary word ("hello") is a question about nothing, not a package to rename
+        words = [word.removeprefix("package:") for word in text.split()]
+        named = "package:" in text or all(_LOOKS_PACKAGED.search(word) for word in words)
+        found = [f"package:{word}" for word in words if named and _files_of(word, "")]
+        found = found if len(found) == len(words) else []
     return list(dict.fromkeys(found))
 
 
@@ -393,6 +425,50 @@ def version_advice(name: str) -> str:
     )
 
 
+# Libraries with no pkg-config module, whose development files the indexes leave out (they list
+# libltdl.so.7, not libltdl.so): the package with them, by distro. xmlsec links with -lltdl.
+_DEVELOPMENT = {
+    "ltdl": {
+        "debian": "libltdl-dev",
+        "ubuntu": "libltdl-dev",
+        "fedora": "libtool-ltdl-devel",
+        "rhel": "libtool-ltdl-devel",
+        "amazonlinux": "libtool-ltdl-devel",
+        "opensuse": "libtool",
+        "tumbleweed": "libtool",
+        "alpine": "libtool",
+        "void": "libltdl-devel",
+    },
+}
+
+# Names a build tries one after another: any one of them will do, and their packages can
+# conflict (mysql-devel and mariadb-connector-c-devel on Fedora).
+_EITHER = (
+    frozenset({"mysqlclient.pc", "mariadb.pc", "libmariadb.pc", "mysql_config", "mariadb_config"}),
+)
+
+
+def one_of_each(names: Sequence[str], distro: Distro) -> list[str]:
+    """The names, keeping only the first of a set of alternatives that this release has."""
+    kept: list[str] = []
+    for name in names:
+        group = next((group for group in _EITHER if name in group), None)
+        taken = group and any(other in group and provider(other, distro) for other in kept)
+        if not taken:
+            kept.append(name)
+    return kept
+
+
+def _stem(name: str) -> str:
+    """ltdl for -lltdl, ltdl.h and libltdl.so; cairo-gobject for cairo/cairo-gobject.h."""
+    if name.startswith("-l"):
+        return name[2:]
+    base = name.rpartition("/")[2]
+    if base.startswith("lib") and base.endswith(".so"):
+        return base[3:-3]
+    return base.rpartition(".")[0] if base.endswith((".h", ".hpp")) else ""
+
+
 def provider(name: str, distro: Distro) -> str | None:
     """The package with this library. For GLIBC_2.38, the version the distro has if enough."""
     if version := _VERSION.fullmatch(name):
@@ -400,14 +476,24 @@ def provider(name: str, distro: Distro) -> str | None:
         offered = distro.versions.get(family)
         enough = offered and parse_version(offered) >= parse_version(wanted)
         return f"{family} {offered}" if enough else None
+    if name.startswith("package:"):
+        return _same_files(name.removeprefix("package:"), distro)
     if name in distro.packages:
         return distro.packages[name]
+    if name.startswith("-l") and (linked := f"lib{name[2:]}.so") in distro.packages:
+        return distro.packages[linked]  # the file the linker looks for, where the index has it
+    if development := _DEVELOPMENT.get(_stem(name), {}).get(distro.name):
+        return development
     if name.endswith(".so") and (library := distro.library_named(name[3:-3])):
         return distro.packages[library]
     if name.startswith("cmake:"):
         module = _headers().get(name.lower())
     else:
         module = name.removesuffix(".pc") if name.endswith(".pc") else _module_of(name)
+        # cairo-gobject.h is cairo's on Debian, and cairo-gobject's own package on Fedora
+        own = _stem(name)
+        if module and own.startswith(f"{module}-") and f"pc:{own}" in distro.packages:
+            module = own
     package = distro.packages.get(f"pc:{module}")
     if not package and name.startswith("-l"):  # -lpcre, whose module is libpcre
         package = distro.packages.get(f"pc:lib{name[2:]}")
@@ -459,7 +545,48 @@ class Instead:
     """"an older" or "a newer" release than this one."""
 
 
+# Releases that took their package names from one another
+_KIN = ({"debian", "ubuntu"}, {"fedora", "rhel", "amazonlinux"}, {"opensuse", "tumbleweed"})
+
+
+# Packages that were empty in every release we map: they only pulled in the ones with the files
+_EMPTY = {"libgl1-mesa-glx": ("libGL.so.1",), "libegl1-mesa": ("libEGL.so.1",)}
+
+
+@lru_cache(maxsize=64)
+def _files_by_release(package: str, _data: Path) -> dict[str, tuple[str, ...]]:
+    releases = (find_distro(release) for release in supported())
+    return {distro.name: files for distro in releases if (files := distro.files_of(package))}
+
+
+def _files_of(package: str, name: str) -> tuple[str, ...]:
+    """What a package has in another release, one of the same kin as `name` if any."""
+    if package in _EMPTY:
+        return _EMPTY[package]
+    found = _files_by_release(package, distro_module.DATA)
+    kin = next((family for family in _KIN if name in family), {name})
+    return next((files for own, files in found.items() if own in kin), None) or next(
+        iter(found.values()), ()
+    )
+
+
+def _same_files(package: str, distro: Distro) -> str | None:
+    """The package here with what `package` has in another release, or itself if it is here."""
+    if distro.files_of(package):
+        return package
+    files = _files_of(package, distro.name)
+    # Most of a package says more than a file that moved elsewhere
+    found = Counter(there for file in files if (there := distro.packages.get(file)))
+    return found.most_common(1)[0][0] if found else None
+
+
 def instead(library: str, distro: Distro) -> Instead | None:
+    if library.startswith("package:"):
+        files = _files_of(library.removeprefix("package:"), distro.name)
+        others = (instead(file, distro) for file in files if ".so." in file)
+        return next((other for other in others if other), None)
+    if package := distro.packages.get(f"{library}t64"):  # Debian's change to 64-bit time
+        return Instead(f"{library}t64", package, "an older")
     stem, dot, wanted = library.partition(".so.")
     found = distro.library_named(stem[3:]) if dot and stem.startswith("lib") else None
     if not found or found == library:

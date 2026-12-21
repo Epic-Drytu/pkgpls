@@ -30,6 +30,7 @@ from .survey import (
     instead,
     is_symbol_version,
     names_in,
+    one_of_each,
     pip_packages,
     provider,
     survey,
@@ -135,6 +136,7 @@ def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
             f"this system is not supported, pass --distro ({', '.join(supported())})"
         )
     distro = find_distro(wanted)
+    names = one_of_each(names, distro)
     found = {name: provider(name, distro) for name in names if not is_symbol_version(name)}
     packages = {package for package in found.values() if package}
     for package in sorted({package.partition("@")[0] for package in packages}):
@@ -147,6 +149,11 @@ def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
     return 1 if unknown else 0
 
 
+NO_SUCH_PACKAGE = (
+    "Not found: no release pkgpls knows has a package with this name and a library, header or"
+    " program in it. Check where the name comes from, and do not install one that only looks"
+    " like it."
+)
 ISSUES = "https://github.com/lucas-gonzales-dev/pkgpls/issues/new"
 
 
@@ -154,6 +161,8 @@ def _report_link(name: str, distro: Distro | None) -> str:
     """A wrong-package issue with the distro and the library filled in, for a gap no release
     fills. Nothing is sent: the person opens it, or not."""
     if is_symbol_version(name) or from_driver(name) or pip_packages(name):
+        return ""
+    if name.startswith("package:"):  # invented or misspelled more often than missing here
         return ""
     fields = {"template": "wrong-package.yml", "distro": distro.id if distro else ""}
     return f"{ISSUES}?{urlencode(fields | {'library': name})}"
@@ -232,6 +241,8 @@ def _answers_report(
             }
         if chosen and name in elsewhere and (other := instead(name, chosen)):
             entry["this_release_has"] = {"library": other.library, "package": other.package}
+        if name.startswith("package:") and not entry:
+            entry["note"] = NO_SUCH_PACKAGE
         report[name] = entry
     return report
 
@@ -262,6 +273,8 @@ def _print_answers(
             if not rows:
                 print("  No release we know has it yet.")
             print("\n" + textwrap.fill(version_advice(name), 96))
+        elif name.startswith("package:") and not rows:
+            print(textwrap.indent(textwrap.fill(NO_SUCH_PACKAGE, 94), "  "))
         elif not rows:
             print("  Not found. It may belong to a project or a vendor, not to a distro.")
             if link := _report_link(name, chosen):

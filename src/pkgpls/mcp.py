@@ -57,7 +57,9 @@ TOOLS: list[dict[str, Any]] = [
             "('Could NOT find ZLIB') and configure output, and what a Python built from source "
             "lacks. Give it the error text or a whole build log. It answers from the official "
             "package indexes of 22 releases, with the install command for each. When the library "
-            "is installed with a version the build does not take, it says so instead."
+            "is installed with a version the build does not take, it says so instead. It "
+            "also takes package names the package manager does not find, such as libasound2 or "
+            "libssl-dev, and gives this release's name for the same files."
         ),
         "inputSchema": {
             "type": "object",

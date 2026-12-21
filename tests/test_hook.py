@@ -340,3 +340,21 @@ def test_a_configure_that_failed_under_gemini_counts_its_probes(capsys):
         payload["tool_response"]["llmContent"] = text.replace("fuse.h", "GL-config")
         names = hook.names_missing(payload)
         assert bool(names) is expected
+
+
+def test_a_renamed_package_gets_its_name_here(capsys):
+    write_map(distro.DATA / "ubuntu-24.04.txt.gz", {"libasound.so.2": "libasound2t64"})
+    write_map(distro.DATA / "ubuntu-22.04.txt.gz", {"libasound.so.2": "libasound2"})
+    _, out = call(failure("E: Unable to locate package libasound2"), capsys)
+    said = out["hookSpecificOutput"]["additionalContext"]
+    assert "package:" not in said
+    assert "libasound2 is in libasound2t64" in said
+
+
+def test_a_package_with_only_a_newer_version_here_says_so(capsys):
+    write_map(distro.DATA / "ubuntu-24.04.txt.gz", {"libtiff.so.6": "libtiff6"})
+    write_map(distro.DATA / "ubuntu-22.04.txt.gz", {"libtiff.so.5": "libtiff5"})
+    _, out = call(failure("E: Unable to locate package libtiff5"), capsys)
+    said = out["hookSpecificOutput"]["additionalContext"]
+    assert "ubuntu:24.04 has libtiff.so.6 (libtiff6) instead" in said
+    assert "apt-get install" not in said

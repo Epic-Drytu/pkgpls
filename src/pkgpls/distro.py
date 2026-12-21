@@ -128,6 +128,18 @@ class Table(Mapping[str, str]):
             start = end
         return [name for name in names if name in self]
 
+    def names_of(self, package: str) -> list[str]:
+        """What the package has, without parsing the rest: libraries, or programs if it has none."""
+        names = []
+        for ending in ("\n", "@"):  # name, or name@repository
+            value = f"\t{package}{ending}".encode()
+            end = self._lines.find(value)
+            while end >= 0:
+                start = self._lines.rfind(b"\n", 0, end) + 1
+                names.append(self._lines[start:end].decode(errors="replace"))
+                end = self._lines.find(value, end + 1)
+        return names or (self._programs.names_of(package) if self._programs_path else [])
+
     @cached_property
     def _programs(self) -> Table:
         """Three times the size of the rest, so read only when a program is missing."""
@@ -169,6 +181,10 @@ class Port(Mapping[str, str]):
         names = {*names_starting_with(self._base, prefix), *self._changes}
         return [name for name in names if name.startswith(prefix) and name in self]
 
+    def names_of(self, package: str) -> list[str]:
+        names = {*names_of(self._base, package), *self._changes}
+        return [name for name in names if self.get(name, "").partition("@")[0] == package]
+
     def __getitem__(self, name: str) -> str:
         package = self._changes.get(name)
         if package == "-":
@@ -187,6 +203,12 @@ def names_starting_with(packages: Mapping[str, str], prefix: str) -> list[str]:
     if isinstance(packages, Table | Port):
         return packages.starting_with(prefix)
     return [name for name in packages if name.startswith(prefix)]
+
+
+def names_of(packages: Mapping[str, str], package: str) -> list[str]:
+    if isinstance(packages, Table | Port):
+        return packages.names_of(package)
+    return [name for name, found in packages.items() if found.partition("@")[0] == package]
 
 
 @dataclass(frozen=True)
@@ -211,6 +233,10 @@ class Distro:
         """The package to install, without the repository it comes from."""
         package = self.packages.get(library)
         return package.partition("@")[0] if package else None
+
+    def files_of(self, package: str) -> tuple[str, ...]:
+        """The libraries, headers and modules of a package, or its programs if it has none."""
+        return tuple(names_of(self.packages, package))
 
     def library_named(self, name: str) -> str | None:
         """libcairo.so.2 if that is packaged. For cairo, the newest libcairo.so.N."""
