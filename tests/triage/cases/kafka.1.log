@@ -1,0 +1,6 @@
+# github.com/confluentinc/confluent-kafka-go/v2/kafka
+# [pkg-config --cflags  -- rdkafka]
+Package rdkafka was not found in the pkg-config search path.
+Perhaps you should add the directory containing `rdkafka.pc'
+to the PKG_CONFIG_PATH environment variable
+Package 'rdkafka' not found

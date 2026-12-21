@@ -1,0 +1,80 @@
+npm error [info] it worked if it ends with ok
+npm error [info] using node-pre-gyp@2.0.3
+npm error [info] using node@26.15.1 | linux | x64 
+npm error [info] build requesting source compile
+npm error gyp info it worked if it ends with ok
+npm error gyp info using node-gyp@13.0.0
+npm error gyp info using node@26.15.1 | linux | x64
+npm error gyp info ok 
+npm error gyp info it worked if it ends with ok
+npm error gyp info using node-gyp@13.0.0
+npm error gyp info using node@26.15.1 | linux | x64
+npm error gyp info find Python using Python version 3.14.11 found at "/usr/bin/python3"
+npm error gyp info spawn /usr/bin/python3
+npm error gyp info spawn args [
+npm error gyp info spawn args '/usr/lib/node_modules/npm/node_modules/node-gyp/gyp/gyp_main.py',
+npm error gyp info spawn args 'binding.gyp',
+npm error gyp info spawn args '-f',
+npm error gyp info spawn args 'make',
+npm error gyp info spawn args '-I',
+npm error gyp info spawn args '/tmp/app/node_modules/odbc/build/config.gypi',
+npm error gyp info spawn args '-I',
+npm error gyp info spawn args '/usr/lib/node_modules/npm/node_modules/node-gyp/addon.gypi',
+npm error gyp info spawn args '-I',
+npm error gyp info spawn args '/usr/include/node/common.gypi',
+npm error gyp info spawn args '-Dlibrary=shared_library',
+npm error gyp info spawn args '-Dvisibility=default',
+npm error gyp info spawn args '-Dnode_root_dir=/usr',
+npm error gyp info spawn args '-Dnode_gyp_dir=/usr/lib/node_modules/npm/node_modules/node-gyp',
+npm error gyp info spawn args '-Dnode_lib_file=/usr/$(Configuration)/node.lib',
+npm error gyp info spawn args '-Dmodule_root_dir=/tmp/app/node_modules/odbc',
+npm error gyp info spawn args '-Dnode_engine=v8',
+npm error gyp info spawn args '--depth=.',
+npm error gyp info spawn args '--no-parallel',
+npm error gyp info spawn args '--generator-output',
+npm error gyp info spawn args 'build',
+npm error gyp info spawn args '-Goutput_dir=.'
+npm error gyp info spawn args ]
+npm error gyp info ok 
+npm error gyp info it worked if it ends with ok
+npm error gyp info using node-gyp@13.0.0
+npm error gyp info using node@26.15.1 | linux | x64
+npm error gyp info spawn make
+npm error gyp info spawn args [ 'BUILDTYPE=Release', '-C', 'build' ]
+npm error In file included from ../src/odbc.cpp:22:
+npm error ../src/odbc.h:34:10: fatal error: sql.h: No such file or directory
+npm error    34 | #include <sql.h>
+npm error       |          ^~~~~~~
+npm error compilation terminated.
+npm error In file included from ../src/odbc_connection.cpp:19:
+npm error ../src/odbc.h:34:10: fatal error: sql.h: No such file or directory
+npm error    34 | #include <sql.h>
+npm error       |          ^~~~~~~
+npm error compilation terminated.
+npm error make: *** [odbc.target.mk:124: Release/obj.target/odbc/src/odbc.o] Error 1
+npm error make: *** Waiting for unfinished jobs....
+npm error make: *** [odbc.target.mk:124: Release/obj.target/odbc/src/odbc_connection.o] Error 1
+npm error gyp ERR! build error 
+npm error gyp ERR! stack Error: `make` failed with exit code: 2
+npm error gyp ERR! stack at ChildProcess.<anonymous> (/usr/lib/node_modules/npm/node_modules/node-gyp/lib/build.js:219:23)
+npm error gyp ERR! System Linux 7.0.0-44-generic
+npm error gyp ERR! command "/usr/bin/node" "/usr/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js" "build" "--fallback-to-build" "--module=/tmp/app/node_modules/odbc/lib/bindings/napi-v8/odbc.node" "--module_name=odbc" "--module_path=/tmp/app/node_modules/odbc/lib/bindings/napi-v8" "--napi_version=10" "--node_abi_napi=napi" "--napi_build_version=8" "--node_napi_label=napi-v8"
+npm error gyp ERR! cwd /tmp/app/node_modules/odbc
+npm error gyp ERR! node -v v26.15.1
+npm error gyp ERR! node-gyp -v v13.0.0
+npm error gyp ERR! $npm_package_name odbc
+npm error gyp ERR! $npm_package_version 2.6.0
+npm error gyp ERR! not ok 
+npm error [error] build error
+npm error [error] stack Error: Failed to execute '/usr/bin/node /usr/lib/node_modules/npm/node_modules/node-gyp/bin/node-gyp.js build --fallback-to-build --module=/tmp/app/node_modules/odbc/lib/bindings/napi-v8/odbc.node --module_name=odbc --module_path=/tmp/app/node_modules/odbc/lib/bindings/napi-v8 --napi_version=10 --node_abi_napi=napi --napi_build_version=8 --node_napi_label=napi-v8' (1)
+npm error     at ChildProcess.<anonymous> (/tmp/app/node_modules/@mapbox/node-pre-gyp/lib/util/compile.js:89:23)
+npm error     at ChildProcess.emit (node:events:514:20)
+npm error     at maybeClose (node:internal/child_process:1157:16)
+npm error     at ChildProcess._handle.onexit (node:internal/child_process:335:5)
+npm error [error] System Linux 7.0.0-44-generic
+npm error [error] command "/usr/bin/node" "/tmp/app/node_modules/.bin/node-pre-gyp" "install" "--fallback-to-build"
+npm error [error] cwd /tmp/app/node_modules/odbc
+npm error [error] node -v v26.15.1
+npm error [error] node-pre-gyp -v v2.0.3
+npm error [error] not ok
+npm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-21T17_22_13_273Z-debug-0.log

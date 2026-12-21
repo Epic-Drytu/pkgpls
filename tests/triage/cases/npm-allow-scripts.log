@@ -1,0 +1,3 @@
+npm warn Unknown env config "build-from-source". This will error in a future major version of npm. See `npm help npmrc` for supported config options.
+npm error code EALLOWSCRIPTS
+npm error --allow-scripts is not allowed in project-scoped installs. Add the entries to the "allowScripts" field in package.json, or to .npmrc, instead.

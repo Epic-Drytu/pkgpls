@@ -1,0 +1,24 @@
+# github.com/gotk3/gotk3/gdk
+cgo-gcc-prolog: In function ‘_cgo_f9ff68b46e96_Cfunc_gdk_pixbuf_animation_get_static_image’:
+cgo-gcc-prolog:138:2: warning: ‘gdk_pixbuf_animation_get_static_image’ is deprecated [-Wdeprecated-declarations]
+In file included from /usr/include/gdk-pixbuf-2.0/gdk-pixbuf/gdk-pixbuf.h:36,
+                 from /usr/include/gtk-3.0/gdk/gdkpixbuf.h:33,
+                 from /usr/include/gtk-3.0/gdk/gdkcairo.h:29,
+                 from /usr/include/gtk-3.0/gdk/gdk.h:33,
+                 from ../go/pkg/mod/github.com/gotk3/gotk3@v0.6.4/gdk/pixbuf.go:6:
+/usr/include/gdk-pixbuf-2.0/gdk-pixbuf/gdk-pixbuf-animation.h:93:21: note: declared here
+   93 | GdkPixbuf          *gdk_pixbuf_animation_get_static_image (GdkPixbufAnimation *animation);
+      |                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+cgo-gcc-prolog: In function ‘_cgo_f9ff68b46e96_Cfunc_gdk_pixbuf_animation_new_from_file’:
+cgo-gcc-prolog:174:2: warning: ‘gdk_pixbuf_animation_new_from_file’ is deprecated [-Wdeprecated-declarations]
+/usr/include/gdk-pixbuf-2.0/gdk-pixbuf/gdk-pixbuf-animation.h:63:21: note: declared here
+   63 | GdkPixbufAnimation *gdk_pixbuf_animation_new_from_file   (const char         *filename,
+      |                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+cgo-gcc-prolog: In function ‘_cgo_f9ff68b46e96_Cfunc_gdk_pixbuf_loader_get_animation’:
+cgo-gcc-prolog:455:2: warning: ‘gdk_pixbuf_loader_get_animation’ is deprecated [-Wdeprecated-declarations]
+In file included from /usr/include/gdk-pixbuf-2.0/gdk-pixbuf/gdk-pixbuf.h:39:
+/usr/include/gdk-pixbuf-2.0/gdk-pixbuf/gdk-pixbuf-loader.h:102:22: note: declared here
+  102 | GdkPixbufAnimation * gdk_pixbuf_loader_get_animation (GdkPixbufLoader *loader);
+      |                      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+# github.com/gotk3/gotk3/gdk
+../go/pkg/mod/github.com/gotk3/gotk3@v0.6.4/gdk/gdk_since_3_22.go:140:180: undefined: callback

@@ -6,6 +6,14 @@
   Linux and openSUSE: their `libstdc++-devel` has the headers, but `libstdc++.so` comes with
   `gcc-c++`. Found by rerunning Epic-Drytu's Go test on Fedora 45
   ([#16](https://github.com/lucas-gonzales-dev/pkgpls/pull/16)).
+- pkgconf's short error, `Package 'gdk-3.0' not found` with nothing else, names the module. gotk3's
+  build log on Fedora had only that, and pkgpls read nothing in it.
+- `tools/triage.py` sorts the builds an e2e run could not finish by why they failed (a missing
+  package, a version too old, a bug in the package, the environment) with TypeSafe's Jev, and shows
+  what pkgpls reads in the logs of the missing ones. On 18 hand-labelled logs (`tests/triage/`) it
+  agrees on 17, in about 0.2 s each, and the one it missed it gave 0.19 confidence. Optional: it
+  needs a TypeSafe key, and does nothing without one. The short pkgconf error above is the first
+  rule it found.
 - `find --distro` answers from that release's map alone when it has the name. It read all 22
   maps first, which made the first error of a session wait 1.3 to 1.7 s on a cold disk; the
   profile goes from 1.7 s to 0.25 s.

@@ -1,0 +1,20 @@
+{
+ "canvas.1.log": "missing_package",
+ "canvas.2.log": "missing_package",
+ "gotk3.2.log": "missing_package",
+ "gotk3.3.log": "missing_package",
+ "gotk3.4.log": "missing_package",
+ "grocksdb.1.log": "missing_package",
+ "grocksdb.2.log": "missing_package",
+ "kafka.1.log": "missing_package",
+ "kerberos.1.log": "missing_package",
+ "odbc.1.log": "missing_package",
+ "kafka.2.log": "version_too_old",
+ "gotk3.1.log": "bug_in_the_package",
+ "libxmljs2.1.log": "bug_in_the_package",
+ "node-rdkafka.log": "bug_in_the_package",
+ "robotjs.log": "bug_in_the_package",
+ "libpq.log": "environment",
+ "npm-allow-scripts.log": "environment",
+ "npm-unknown-flag.log": "environment"
+}

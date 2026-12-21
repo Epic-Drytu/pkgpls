@@ -1,0 +1,3 @@
+npm error g++: fatal error: environment variable 'RPM_ARCH' not defined
+npm error compilation terminated.
+npm error make: *** [addon.target.mk:161: Release/obj.target/addon.node] Error 1

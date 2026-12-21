@@ -82,3 +82,21 @@ def test_m2crypto_hides_what_gcc_said(capsys: pytest.CaptureFixture[str]) -> Non
 def test_cgo_wrapping_cpp_links_with_stdcpp(release: str, package: str) -> None:
     # grocksdb on Fedora 45 (#16): "/usr/bin/ld.bfd: cannot find -lstdc++"
     assert provider("-lstdc++", find_distro(release)) == package
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("Package 'gdk-3.0' not found", ["gdk-3.0.pc"]),
+        (
+            "npm error Package 'cairo' not found\nPackage 'pango' not found",
+            ["cairo.pc", "pango.pc"],
+        ),
+        ("Package 'libfoo' not found in repository pool", ["package:libfoo"]),  # xbps, unchanged
+    ],
+)
+def test_pkgconfs_short_form(text: str, names: list[str]) -> None:
+    # Found by tools/triage.py: Jev called gotk3's log a missing package, and pkgpls read nothing
+    from pkgpls.survey import names_in
+
+    assert names_in(text) == names

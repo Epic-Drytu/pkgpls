@@ -1,0 +1,25 @@
+# github.com/gotk3/gotk3/gdk
+# [pkg-config --cflags  -- gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gdk-3.0 glib-2.0 gobject-2.0 gmodule-2.0 gdk-3.0 glib-
+Package gdk-3.0 was not found in the pkg-config search path.
+Perhaps you should add the directory containing `gdk-3.0.pc'
+to the PKG_CONFIG_PATH environment variable
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+Package 'gdk-3.0' not found
+# github.com/gotk3/gotk3/pango
+# [pkg-config --cflags  -- fontconfig gobject-2.0 glib-2.0 pango pangocairo]
+Package pango was not found in the pkg-config search path.
+Perhaps you should add the directory containing `pango.pc'
+to the PKG_CONFIG_PATH environment variable
+Package 'pango' not found
+Package 'pangocairo' not found

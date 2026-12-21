@@ -1,0 +1,80 @@
+npm error   114 | #define NODE_DEPRECATED(message, declarator) [[deprecated(message)]] declarator
+npm error       |                                                                      ^~~~~~~~~~
+npm error ../../nan/nan.h:2423:24: warning: 'v8::Local<v8::Value> node::Encode(v8::Isolate*, const char*, size_t, encoding)' is deprecated: Use TryEncode(...) instead [-Wdeprecated-declarations]
+npm error  2423 |     return node::Encode(
+npm error       |            ~~~~~~~~~~~~^
+npm error  2424 |         isolate
+npm error       |         ~~~~~~~         
+npm error  2425 |       , reinterpret_cast<const char *>(buf)
+npm error       |       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+npm error  2426 |       , len
+npm error       |       ~~~~~             
+npm error  2427 |       , node_enc);
+npm error       |       ~~~~~~~~~~~       
+npm error /usr/include/node/node.h:1277:38: note: declared here
+npm error  1277 |     NODE_EXTERN v8::Local<v8::Value> Encode(v8::Isolate* isolate,
+npm error       |                                      ^~~~~~
+npm error /usr/include/node/node.h:114:70: note: in definition of macro 'NODE_DEPRECATED'
+npm error   114 | #define NODE_DEPRECATED(message, declarator) [[deprecated(message)]] declarator
+npm error       |                                                                      ^~~~~~~~~~
+npm error ../../nan/nan.h: At global scope:
+npm error ../../nan/nan.h:2590:5: error: 'v8::AccessControl' has not been declared
+npm error  2590 |   , v8::AccessControl settings
+npm error       |     ^~
+npm error ../../nan/nan.h:2643:5: error: 'v8::AccessControl' has not been declared
+npm error  2643 |   , v8::AccessControl settings = v8::DEFAULT
+npm error       |     ^~
+npm error ../../nan/nan.h:2643:38: error: 'DEFAULT' is not a member of 'v8'
+npm error  2643 |   , v8::AccessControl settings = v8::DEFAULT
+npm error       |                                      ^~~~~~~
+npm error ../../nan/nan.h:2692:5: error: 'v8::AccessControl' has not been declared
+npm error  2692 |   , v8::AccessControl settings = v8::DEFAULT
+npm error       |     ^~
+npm error ../../nan/nan.h:2692:38: error: 'DEFAULT' is not a member of 'v8'
+npm error  2692 |   , v8::AccessControl settings = v8::DEFAULT
+npm error       |                                      ^~~~~~~
+npm error In file included from ../../nan/nan.h:2937:
+npm error ../../nan/nan_weak.h: In member function 'void Nan::Persistent<T, M>::SetWeak(P*, typename Nan::WeakCallbackInfo<P>::Callback, Nan::WeakCallbackType)':
+npm error ../../nan/nan_weak.h:279:68: error: no matching function for call to 'v8::Object::GetAlignedPointerFromInternalField(int&)' [-Wtemplate-body]
+npm error   279 |       internal_fields[i] = self->GetAlignedPointerFromInternalField(i);
+npm error       |                            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~
+npm error ../../nan/nan_weak.h:279:68: note: there are 4 candidates
+npm error /usr/include/node/v8-object.h:960:7: note: candidate 1: 'void* v8::Object::GetAlignedPointerFromInternalField(int, v8::EmbedderDataTypeTag)'
+npm error   960 | void* Object::GetAlignedPointerFromInternalField(int index,
+npm error       |       ^~~~~~
+npm error /usr/include/node/v8-object.h:960:7: note: candidate expects 2 arguments, 1 provided
+npm error /usr/include/node/v8-object.h:938:7: note: candidate 2: 'void* v8::Object::GetAlignedPointerFromInternalField(v8::Isolate*, int, v8::EmbedderDataTypeTag)'
+npm error   938 | void* Object::GetAlignedPointerFromInternalField(v8::Isolate* isolate,
+npm error       |       ^~~~~~
+npm error /usr/include/node/v8-object.h:938:7: note: candidate expects 3 arguments, 1 provided
+npm error /usr/include/node/v8-object.h:550:26: note: candidate 3: 'static void* v8::Object::GetAlignedPointerFromInternalField(const v8::PersistentBase<v8::Object>&, int, v8::EmbedderDataTypeTag)'
+npm error   550 |   V8_INLINE static void* GetAlignedPointerFromInternalField(
+npm error       |                          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+npm error /usr/include/node/v8-object.h:550:26: note: candidate expects 3 arguments, 1 provided
+npm error /usr/include/node/v8-object.h:558:26: note: candidate 4: 'static void* v8::Object::GetAlignedPointerFromInternalField(const v8::BasicTracedReference<v8::Object>&, int, v8::EmbedderDataTypeTag)'
+npm error   558 |   V8_INLINE static void* GetAlignedPointerFromInternalField(
+npm error       |                          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+npm error /usr/include/node/v8-object.h:558:26: note: candidate expects 3 arguments, 1 provided
+npm error ../src/libxmljs.cc: At global scope:
+npm error /usr/include/node/node.h:1375:7: warning: cast between incompatible function types from 'void (*)(Nan::ADDON_REGISTER_FUNCTION_ARGS_TYPE)' {aka 'void (*)(v8::Local<v8::Object>)'} to 'node::addon_register_func' {aka 'void (*)(v8::Local<v8::Object>, v8::Local<v8::Value>, void*)'} [-Wcast-function-type]
+npm error  1375 |       (node::addon_register_func) (regfunc),                          \
+npm error       |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+npm error /usr/include/node/node.h:1409:3: note: in expansion of macro 'NODE_MODULE_X'
+npm error  1409 |   NODE_MODULE_X(modname, regfunc, NULL, 0)  // NOLINT (readability/null_usage)
+npm error       |   ^~~~~~~~~~~~~
+npm error ../src/libxmljs.cc:250:1: note: in expansion of macro 'NODE_MODULE'
+npm error   250 | NODE_MODULE(xmljs, init)
+npm error       | ^~~~~~~~~~~
+npm error make: *** [xmljs.target.mk:171: Release/obj.target/xmljs/src/xml_attribute.o] Error 1
+npm error make: *** Waiting for unfinished jobs....
+npm error make: *** [xmljs.target.mk:171: Release/obj.target/xmljs/src/libxmljs.o] Error 1
+npm error gyp ERR! build error 
+npm error gyp ERR! stack Error: `make` failed with exit code: 2
+npm error gyp ERR! stack at ChildProcess.<anonymous> (/tmp/app/node_modules/node-gyp/lib/build.js:219:23)
+npm error gyp ERR! System Linux 7.0.0-44-generic
+npm error gyp ERR! command "/usr/bin/node" "/tmp/app/node_modules/.bin/node-gyp" "rebuild"
+npm error gyp ERR! cwd /tmp/app/node_modules/libxmljs2
+npm error gyp ERR! node -v v26.15.1
+npm error gyp ERR! node-gyp -v v11.5.0
+npm error gyp ERR! not ok
+npm error A complete log of this run can be found in: /root/.npm/_logs/2026-12-21T17_22_58_450Z-debug-0.log

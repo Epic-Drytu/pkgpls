@@ -1,0 +1,7 @@
+# p
+/usr/lib/golang/pkg/tool/linux_amd64/link: running gcc failed: exit status 1
+/usr/sbin/gcc -m64 -Wl,--build-id=0xfaffdeb770419a65e6bfc4fad197e088fe63cfd2 -o $WORK/b001/exe/a.out -Wl,--export-dynamic-symbol=_cgo_panic -Wl,--export-dynamic-symbol=_cgo_topofstack -Wl,--export-dynamic-symbol=crosscall2 -Wl,--export-dynamic-symbol=gorocksdb_compactionfilter_filter -Wl,--export-dynamic-symbol=gorocksdb_compactionfilter_name -Wl,--export-dynamic-symbol=gorocksdb_comparator_compar
+/usr/bin/ld.bfd: cannot find -lrocksdb: No such file or directory
+/usr/bin/ld.bfd: cannot find -lstdc++: No such file or directory
+collect2: error: ld returned 1 exit status
+

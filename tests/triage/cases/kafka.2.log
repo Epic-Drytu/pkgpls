@@ -1,0 +1,4 @@
+# github.com/confluentinc/confluent-kafka-go/v2/kafka
+../go/pkg/mod/github.com/confluentinc/confluent-kafka-go/v2@v2.16.1/kafka/00version.go:44:2: error: #error "confluent-kafka-go requires librdkafka v2.16.0 or later. Install the latest version of librdkafka from the Confluent repositories, see http://docs.confluent.io/current/installation.html"
+   44 | #error "confluent-kafka-go requires librdkafka v2.16.0 or later. Install the latest version of librdkafka from the Confluent repositories, see http://docs.confluent.io/current/installation.html"
+      |  ^~~~~

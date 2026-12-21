@@ -1,0 +1,7 @@
+# github.com/gotk3/gotk3/cairo
+# [pkg-config --cflags  -- cairo cairo-gobject gobject-2.0]
+Package cairo was not found in the pkg-config search path.
+Perhaps you should add the directory containing `cairo.pc'
+to the PKG_CONFIG_PATH environment variable
+Package 'cairo' not found
+Package 'cairo-gobject' not found

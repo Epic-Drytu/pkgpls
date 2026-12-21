@@ -123,6 +123,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"No package {_QUOTE}({_MODULE}){_QUOTE} found", "{}.pc"),
         (rf"Package {_QUOTE}?({_MODULE}){_QUOTE}? was not found in the pkg-config", "{}.pc"),
         (rf"Package {_QUOTE}({_MODULE}){_QUOTE}, required by [^\n]{{0,200}}?, not found", "{}.pc"),
+        # pkgconf's short form, alone in cgo and node-gyp output; not xbps' "in repository pool"
+        (rf"Package '({_MODULE})' not found(?! in)", "{}.pc"),
         (rf"The system library {_QUOTE}({_MODULE}){_QUOTE} required by crate", "{}.pc"),  # Cargo
         (
             r"\b(pg_config|curl-config|xml2-config|xslt-config)\b.{0,20}(?:not found|\.\.\. no)",

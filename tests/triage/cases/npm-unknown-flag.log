@@ -1,0 +1,4 @@
+npm error code EUNKNOWNCONFIG
+npm error Unknown cli flag:
+npm error   - --build-from-source
+npm error Run `npm help config` for supported options.

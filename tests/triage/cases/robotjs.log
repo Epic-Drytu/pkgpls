@@ -1,0 +1,4 @@
+npm error ../src/xdisplay.c:53:23: error: implicit declaration of function 'strdup' [-Wimplicit-function-declaration]
+npm error    53 |         displayName = strdup(name);
+npm error       |                       ^~~~~~
+npm error make: *** [robotjs.target.mk:127: Release/obj.target/robotjs/src/xdisplay.o] Error 1

@@ -1,0 +1,6 @@
+npm error /bin/sh: line 1: d: command not found
+npm error make[2]: [../mklove/Makefile.base:269: lib-install] Error 127 (ignored)
+npm error /bin/sh: line 1: d: command not found
+npm error make[2]: [../mklove/Makefile.base:270: lib-install] Error 127 (ignored)
+npm error /bin/sh: line 1: rdkafka.h: command not found
+npm error make[2]: *** [../mklove/Makefile.base:271: lib-install] Error 127
