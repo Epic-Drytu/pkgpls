@@ -416,3 +416,17 @@ def test_no_known_package_manager():
 def test_finds_the_package_manager_on_the_path():
     present = {"pacman", "pacman-conf"}
     assert verify.package_manager(which=lambda name: name if name in present else None) == "pacman"
+
+
+def test_apt_says_which_are_installed_already(apt_root):
+    # Agents ran dpkg -l after verify_packages to learn this (Gemini, docs/benchmark.md).
+    policy = APT_POLICY.replace(
+        "zlib1g-dev:\n  Installed: (none)", "zlib1g-dev:\n  Installed: 1:1.3.dfsg-1"
+    )
+    run = apt(
+        {("apt-cache", "policy", "libfuse2t64"): policy, ("apt-cache", "policy"): APT_POLICY_ALL}
+    )
+    checks = {c.package: c for c in run(["libfuse2t64", "zlib1g-dev", "libfuse2"], apt_root)}
+    assert checks["zlib1g-dev"].installed == "1:1.3.dfsg-1"
+    assert checks["libfuse2t64"].installed == ""
+    assert checks["libfuse2"].installed == ""

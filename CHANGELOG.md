@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most
+of the calls with pkgpls were not answers: reading the tools' schemas, asking `find_package`
+again with the distro, one call per library, `scan_files` once per release, then `dpkg -l`.
+
+- `find_package` over MCP answers for this machine's release when no distro is given, as
+  `scan_files` did; `"distro": "all"` gives every release.
+- `verify_packages` says which packages are installed already (apt for now).
+- The tool descriptions and the instructions ask for the whole output in one call, one
+  `verify_packages`, and `where_runs` instead of `scan_files` for each release.
+- `GEMINI.md` lists each tool's arguments, so Antigravity need not read the schema files first.
+
 ## 0.5.6 (2026-12-21)
 
 - `-lstdc++` (a cgo package wrapping C++, such as grocksdb) is `gcc-c++` on Fedora, RHEL, Amazon

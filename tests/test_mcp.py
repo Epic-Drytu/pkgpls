@@ -279,3 +279,12 @@ def test_arguments_as_weaker_models_write_them(tool, arguments, tmp_path):
 
 def test_package_names_in_one_string():
     assert mcp._argv("verify_packages", {"packages": "gcc, make"})[-2:] == ["gcc", "make"]
+
+
+def test_find_package_answers_for_this_machine_unless_asked_for_all(monkeypatch):
+    # Without a distro, agents got 22 releases and asked again with theirs.
+    monkeypatch.setattr(mcp, "host_distro_id", lambda: "debian:13")
+    assert mcp._argv("find_package", {"text": "libz.so.1"})[3:5] == ["--distro", "debian:13"]
+    assert "--distro" not in mcp._argv("find_package", {"text": "libz.so.1", "distro": "all"})
+    monkeypatch.setattr(mcp, "host_distro_id", lambda: None)  # a release pkgpls does not know
+    assert "--distro" not in mcp._argv("find_package", {"text": "libz.so.1"})

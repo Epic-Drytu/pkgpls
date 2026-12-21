@@ -14,7 +14,7 @@ from collections.abc import Callable, Mapping
 from typing import IO, Any
 
 from . import cli
-from .distro import supported
+from .distro import host_distro_id, supported
 
 STATELESS = "2026-07-28"
 # Versions with an initialize step, newest first. Ours need nothing they changed.
@@ -34,7 +34,7 @@ MAX_VERIFY = 64
 _DISTRO = {
     "type": "string",
     "description": "A release such as debian:13, ubuntu:24.04, fedora:45, rhel:9, alpine:3.25, "
-    "arch. Omit it for every release (find_package) or this machine's (scan_files).",
+    "arch. Omit it for this machine's release; 'all' for every release (find_package).",
 }
 _PATHS = {
     "type": "array",
@@ -55,12 +55,13 @@ TOOLS: list[dict[str, Any]] = [
             "('libGL.so.1: cannot open shared object file'), compiler and linker errors "
             "('fatal error: openssl/ssl.h', '-lz'), pkg-config, Meson, Cargo, CMake "
             "('Could NOT find ZLIB') and configure output, and what a Python built from source "
-            "lacks. Give it the error text or a whole build log. It answers from the official "
+            "lacks. Give it the whole output or build log in one call: it reads every missing "
+            "name at once. It answers from the official "
             "package indexes of 22 releases, with the install command for each. When the library "
             "is installed with a version the build does not take, it says so instead. It "
             "also takes package names the package manager does not find, such as libasound2 or "
             "libssl-dev, and gives this release's name for the same files. For a file you have, "
-            "use scan_files or where_runs, not ldd output."
+            "use scan_files or where_runs, not ldd output. Then verify_packages, once."
         ),
         "inputSchema": {
             "type": "object",
@@ -81,7 +82,8 @@ TOOLS: list[dict[str, Any]] = [
             "checked: official (the distribution's own signed repositories), third-party (a "
             "repository added here, signed with its own key), unsigned, or not found. Give it "
             "the package names find_package returned. Install official packages; ask the user "
-            "before installing any other."
+            "before installing any other. It also says which are installed already (apt), so "
+            "there is no need to ask dpkg afterwards."
         ),
         "inputSchema": {
             "type": "object",
@@ -109,7 +111,8 @@ TOOLS: list[dict[str, Any]] = [
             "library at a time. It also reports symbol versions (GLIBC_2.38, GLIBCXX_3.4.32, "
             "CXXABI_1.3.15, GCC_14.0.0) the release is too old for. It reads only what the files "
             "themselves ask for, which ldd does not: ldd adds what this machine's copies of those "
-            "libraries need, and that can differ on another release."
+            "libraries need, and that can differ on another release. For more than one release, "
+            "call where_runs once instead of scan_files for each."
         ),
         "inputSchema": {
             "type": "object",
@@ -125,7 +128,7 @@ TOOLS: list[dict[str, Any]] = [
             "Tell, for each of 22 Linux releases, whether these native files can run there and "
             "what to install, or why they cannot: a glibc that is too old, or musl. Use it to "
             "choose a base image, before shipping a binary, or to write install lines for "
-            "several images at once."
+            "several images at once. One call covers every release."
         ),
         "inputSchema": {
             "type": "object",
@@ -145,7 +148,9 @@ def _instructions() -> str:
         "When a command you ran fails because a shared library, a header, a pkg-config module "
         "or a Python module is missing, do not ask the user to paste the error: call "
         "find_package with the command's output yourself, with the distro of the system the "
-        "command ran on. Then call verify_packages with the packages for this machine. Install "
+        "command ran on (by default, this machine's), and with the whole output, not one call "
+        "per library. Then call verify_packages once with the packages for this machine. "
+        "Install "
         "the ones it calls official with the install command, then run the command that "
         "failed again, and repeat until it passes. Never install a package that is not "
         "official without asking the user. The tools only read: installing is your command, "
@@ -166,6 +171,10 @@ def _strings(value: object) -> object:
 def _argv(name: str, arguments: Mapping[str, Any]) -> list[str]:
     distro = arguments.get("distro")
     if str(distro).strip().lower() in ("null", "none"):
+        distro = None
+    if name == "find_package" and not distro:
+        distro = host_distro_id()  # agents asked again with this machine's release anyway
+    if str(distro).strip().lower() == "all":
         distro = None
     option = ["--distro", str(distro)] if distro else []
     if name == "find_package":

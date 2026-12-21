@@ -52,6 +52,7 @@ class Check:
     version: str = ""
     source: str = ""
     detail: str = ""
+    installed: str = ""  # the version installed here, where the package manager says
 
 
 def package_manager(which: Callable[[str], str | None] = shutil.which) -> str | None:
@@ -118,9 +119,11 @@ def _apt(names: list[str], run: Run, root: Path) -> list[Check]:
     origins = _apt_origins(run(["apt-cache", "policy"]))
     unchecked, keyrings = _apt_sources(root)
     checks = []
-    for name, (version, sources) in _apt_candidates(run(["apt-cache", "policy", *names])).items():
+    policy = run(["apt-cache", "policy", *names])
+    installed = _apt_installed(policy)
+    for name, (version, sources) in _apt_candidates(policy).items():
         if not version:
-            checks.append(Check(name, NOT_FOUND))
+            checks.append(Check(name, NOT_FOUND, installed=installed.get(name, "")))
             continue
         verdicts, details = [], []
         for source in sources:
@@ -142,7 +145,8 @@ def _apt(names: list[str], run: Run, root: Path) -> list[Check]:
         verdict = _worst(verdicts)
         detail = details[verdicts.index(verdict)] if verdicts else ""
         first = sources[verdicts.index(verdict)] if sources else ""
-        checks.append(Check(name, verdict, version, " ".join(first.split()[:2]), detail))
+        source = " ".join(first.split()[:2])
+        checks.append(Check(name, verdict, version, source, detail, installed.get(name, "")))
     for name in names:
         if name not in {check.package for check in checks}:
             checks.append(Check(name, NOT_FOUND))
@@ -174,6 +178,20 @@ def _apt_candidates(policy: str) -> dict[str, tuple[str, list[str]]]:
             source = line.split(None, 1)[1]
             if "://" in source:
                 result[name][1].append(source.removesuffix(" Packages").strip())
+    return result
+
+
+def _apt_installed(policy: str) -> dict[str, str]:
+    """Package -> its installed version, for those installed: agents asked dpkg -l after us."""
+    result: dict[str, str] = {}
+    name = ""
+    for line in policy.splitlines():
+        if line and not line[0].isspace() and line.endswith(":"):
+            name = line[:-1]
+        elif name and line.strip().startswith("Installed:"):
+            value = line.split(":", 1)[1].strip()
+            if value and value != "(none)":
+                result[name] = value
     return result
 
 

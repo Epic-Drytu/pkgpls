@@ -628,6 +628,8 @@ def _verify(args: argparse.Namespace) -> int:
     width = max(len(check.package) for check in checks)
     for check in checks:
         where = " ".join(part for part in (check.version, check.source) if part)
+        if check.installed:
+            where += f" (installed: {check.installed})"
         print(f"{_safe(check.package):<{width}}  {check.verdict:<11}  {_safe(where)}".rstrip())
         if check.detail:
             print(f"{'':<{width}}  {check.detail}")
