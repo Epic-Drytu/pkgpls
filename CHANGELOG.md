@@ -2,6 +2,10 @@
 
 ## 0.5.1 (2026-12-20)
 
+- `_dbm` and `_gdbm` of a Python built from source get their package on every release
+  ([#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1)): `gdbm.h` and `ndbm.h` are in
+  the tables, as gdbm has no pkg-config module. On RHEL 9 and 10, `gdbm-devel` is in CRB, and
+  the command enables it.
 - Rust crates on Fedora 45 and Alpine 3.25 ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)):
   all 12 of `tests/e2e/cargo-source.sh` build on both, and the script now runs on Debian,
   Fedora and Alpine. On Alpine, `mysqlclient.pc` gives `mariadb-connector-c-dev`, whose

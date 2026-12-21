@@ -46,6 +46,6 @@ $install $packages >/dev/null
 echo "missing after: $(missing)"
 make -sj"$(nproc)" >/tmp/make.log 2>&1
 ./python -c '
-import bz2, ctypes, curses, curses.panel, hashlib, lzma, readline, sqlite3, ssl, tkinter, uuid, zlib
+import bz2, ctypes, curses, curses.panel, dbm.gnu, dbm.ndbm, hashlib, lzma, readline, sqlite3, ssl, tkinter, uuid, zlib
 from compression import zstd
 print("all modules import")'

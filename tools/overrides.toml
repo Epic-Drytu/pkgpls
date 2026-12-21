@@ -69,7 +69,12 @@
 "libpulse.so.0" = "libpulseaudio"
 "libvulkan.so.1" = "vulkan-loader"
 
+# gdbm.h and ndbm.h: gdbm has no pkg-config module, which is how headers lead to packages. They
+# are what the _gdbm and _dbm of a Python built from source need.
+
 [alpine.fallback]
+"gdbm.h" = "gdbm-dev"
+"ndbm.h" = "gdbm-dev"
 # No mysqlclient.pc: the connector's mysql_config is what mysqlclient-sys and Python's
 # mysqlclient use instead.
 "pc:mysqlclient" = "mariadb-connector-c-dev"
@@ -81,6 +86,8 @@
 "pc:snappy" = "snappy-dev"
 
 [amazonlinux.fallback]
+"gdbm.h" = "gdbm-devel"
+"ndbm.h" = "gdbm-devel"
 "pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "boost-devel"
 "pc:ldap" = "openldap-devel"
@@ -90,12 +97,16 @@
 "pc:pam" = "pam-devel"
 
 [arch.fallback]
+"gdbm.h" = "gdbm"
+"ndbm.h" = "gdbm"
 "pc:pkg-config" = "pkgconf"
 "pc:boost" = "boost"
 "pc:libc" = "glibc"
 "pc:linux" = "linux-api-headers"
 
 [debian.fallback]
+"gdbm.h" = "libgdbm-dev"
+"ndbm.h" = "libgdbm-compat-dev"
 "pc:pkg-config" = "pkg-config"
 "pc:boost" = "libboost-dev"
 "pc:bzip2" = "libbz2-dev"
@@ -111,6 +122,8 @@
 "pc:pam" = "libpam0g-dev"
 
 [fedora.fallback]
+"gdbm.h" = "gdbm-devel"
+"ndbm.h" = "gdbm-devel"
 "pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "boost-devel"
 "pc:hdf5" = "hdf5-devel"
@@ -119,6 +132,8 @@
 "pc:openblas" = "openblas-devel"
 
 [opensuse.fallback]
+"gdbm.h" = "gdbm-devel"
+"ndbm.h" = "gdbm-devel"
 "pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "libboost_headers-devel"
 "pc:cups" = "cups-devel"
@@ -133,6 +148,8 @@
 "pc:snappy" = "snappy-devel"
 
 [rhel.fallback]
+"gdbm.h" = "gdbm-devel"
+"ndbm.h" = "gdbm-devel"
 "pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "boost-devel"
 "pc:cups" = "cups-devel"
@@ -146,12 +163,16 @@
 "pc:readline" = "readline-devel"
 
 [tumbleweed.fallback]
+"gdbm.h" = "gdbm-devel"
+"ndbm.h" = "gdbm-devel"
 "pc:pkg-config" = "pkgconf-pkg-config"
 "pc:boost" = "libboost_headers-devel"
 "pc:libc" = "glibc-devel"
 "pc:linux" = "linux-glibc-devel"
 
 [ubuntu.fallback]
+"gdbm.h" = "libgdbm-dev"
+"ndbm.h" = "libgdbm-compat-dev"
 "pc:pkg-config" = "pkg-config"
 "pc:boost" = "libboost-dev"
 "pc:bzip2" = "libbz2-dev"
@@ -167,6 +188,8 @@
 "pc:pam" = "libpam0g-dev"
 
 [void.fallback]
+"gdbm.h" = "gdbm-devel"
+"ndbm.h" = "gdbm-devel"
 "pc:pkg-config" = "pkgconf"
 "pc:boost" = "boost-devel"
 "pc:bzip2" = "bzip2-devel"
@@ -218,6 +241,8 @@
 "pc:zlib" = "zlib-devel"
 
 [wolfi.fallback]
+"gdbm.h" = "gdbm-dev"
+"ndbm.h" = "gdbm-dev"
 "pc:pkg-config" = "pkgconf"
 "pc:boost" = "boost-dev"
 "pc:bzip2" = "bzip2-dev"
@@ -230,3 +255,12 @@
 ["opensuse:15.6".fallback]
 "pc:pkg-config" = "pkg-config"
 "pc:boost" = "libboost_headers1_75_0-devel"
+
+# Not in the default repositories since RHEL 9.
+["rhel:9".fallback]
+"gdbm.h" = "gdbm-devel@CRB"
+"ndbm.h" = "gdbm-devel@CRB"
+
+["rhel:10".fallback]
+"gdbm.h" = "gdbm-devel@CRB"
+"ndbm.h" = "gdbm-devel@CRB"

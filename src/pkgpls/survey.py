@@ -39,6 +39,8 @@ _PYTHON_MODULES = {
     "ctypes": "ffi.h",
     "curses": "ncurses.h",
     "curses_panel": "ncurses.h",
+    "dbm": "ndbm.h",
+    "gdbm": "gdbm.h",
     "lzma": "lzma.h",
     "readline": "readline/readline.h",
     "sqlite3": "sqlite3.h",

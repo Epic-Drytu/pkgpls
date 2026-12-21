@@ -573,3 +573,35 @@ def test_mysqlclient_on_alpine_is_the_mariadb_connector():
 
     for release in ("alpine:3.24", "alpine:3.25"):
         assert provider("mysqlclient.pc", find_distro(release)) == "mariadb-connector-c-dev"
+
+
+@pytest.mark.parametrize(
+    ("release", "gdbm", "dbm"),
+    [
+        ("debian:11", "libgdbm-dev", "libgdbm-compat-dev"),
+        ("debian:13", "libgdbm-dev", "libgdbm-compat-dev"),
+        ("ubuntu:24.04", "libgdbm-dev", "libgdbm-compat-dev"),
+        ("fedora:45", "gdbm-devel", "gdbm-devel"),
+        ("rhel:8", "gdbm-devel", "gdbm-devel"),
+        ("rhel:9", "gdbm-devel@CRB", "gdbm-devel@CRB"),
+        ("rhel:10", "gdbm-devel@CRB", "gdbm-devel@CRB"),
+        ("amazonlinux:2023", "gdbm-devel", "gdbm-devel"),
+        ("opensuse:15.6", "gdbm-devel", "gdbm-devel"),
+        ("opensuse:16.0", "gdbm-devel", "gdbm-devel"),
+        ("tumbleweed", "gdbm-devel", "gdbm-devel"),
+        ("alpine:3.25", "gdbm-dev", "gdbm-dev"),
+        ("wolfi", "gdbm-dev", "gdbm-dev"),
+        ("void", "gdbm-devel", "gdbm-devel"),
+        ("arch", "gdbm", "gdbm"),
+    ],
+)
+def test_python_without_dbm_gets_the_gdbm_package(release, gdbm, dbm):
+    from pkgpls.distro import find_distro
+
+    log = (
+        "checking for stdlib extension module _gdbm... missing\n"
+        "checking for stdlib extension module _dbm... missing\n"
+    )
+    found = {name: provider(name, find_distro(release)) for name in survey.errors_in(log, probes=0)}
+    assert found == {"gdbm.h": gdbm, "ndbm.h": dbm}
+    assert survey.errors_in("No module named '_gdbm'", probes=False) == ["gdbm.h"]

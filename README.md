@@ -549,9 +549,10 @@ It was compared with the systems themselves:
   only for R and only by package name; `pkgpls` reads the error, on 22 releases, offline.
   [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/r-packages.sh) runs in Docker.
 - **Python built from source on Debian 13, Fedora 44 and Alpine 3.25**, as pyenv and asdf build it:
-  CPython 3.14.11's `configure` lacks 16 modules, one `find` of its output names the packages for
-  14, and after a rebuild `ssl`, `sqlite3`, `lzma`, `ctypes`, `tkinter`, `readline` and the others
-  import. [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/python-source.sh) runs in Docker.
+  CPython 3.14.11's `configure` lacks 16 modules, and after a rebuild `ssl`, `sqlite3`, `lzma`,
+  `ctypes`, `tkinter`, `readline` and the others import. One `find` of its output now names the
+  packages for all 16, `_dbm` and `_gdbm` included: with them installed, `configure` lacks none on
+  Debian 13, Fedora 45 and Alpine 3.25. [The script](https://github.com/lucas-gonzales-dev/pkgpls/blob/main/tests/e2e/python-source.sh) runs in Docker.
 - **The header table** comes from Debian and leads to pkg-config modules, whose names are the same
   everywhere. Checked against every header that Arch Linux ships, the answer is right 98.8% of the
   times it gives one. Names that several packages share, such as `config.h`, get no answer at all.
@@ -611,8 +612,6 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
   21 releases; Arch Linux has no official ARM64 port, so there it answers for x86-64.
 - **Only GLIBC, GLIBCXX, CXXABI and GCC versions are compared**, the ones that come with the
   release, not those of other libraries.
-- **`_dbm` and `_gdbm` of a Python built from source get no answer.** gdbm has no pkg-config
-  file, which is how headers lead to packages.
 - **NixOS and Gentoo are not covered.** They do not map a library to one installable package.
 
 ## Roadmap
@@ -621,12 +620,12 @@ Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/p
 
 - **0.5.1:** build errors of R, Python, npm, Ruby and Rust packages, measured in clean images
   ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)); CXXABI and GCC
-  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)).
+  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); `_dbm` and `_gdbm` ([#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1)).
 - **0.6:** Go with cgo ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11), done); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10), done); maps
   refreshed every week again.
 - **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 
-New here? [#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1) is a small first PR. Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).
+Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).
 
 ## Contributing
 
