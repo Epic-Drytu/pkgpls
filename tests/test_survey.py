@@ -605,3 +605,112 @@ def test_python_without_dbm_gets_the_gdbm_package(release, gdbm, dbm):
     found = {name: provider(name, find_distro(release)) for name in survey.errors_in(log, probes=0)}
     assert found == {"gdbm.h": gdbm, "ndbm.h": dbm}
     assert survey.errors_in("No module named '_gdbm'", probes=False) == ["gdbm.h"]
+
+
+# What pkgconf 1.8 and 2.x, pkg-config 0.29.2, Meson, CMake 3.31 and 4.3 and confluent-kafka-go
+# print when the library is there with a version the build does not take.
+PKGCONF = (
+    "Package dependency requirement 'glib-2.0 >= 2.990' could not be satisfied.\n"
+    "Package 'glib-2.0' has version '2.84.4', required version is '>= 2.990'\n"
+)
+WRONG_VERSION = [
+    (PKGCONF, ("glib-2.0", ">= 2.990", "2.84.4")),
+    (
+        "Requested 'glib-2.0 >= 2.990' but version of GLib is 2.66.8",
+        ("glib-2.0", ">= 2.990", "2.66.8"),
+    ),
+    (
+        "Package 'gtk+-3.0' requires 'glib-2.0 >= 2.990' but version of GLib is 2.66.8",
+        ("glib-2.0", ">= 2.990", "2.66.8"),
+    ),
+    (
+        "m/meson.build:2:0: ERROR: Dependency lookup for glib-2.0 with method 'pkgconfig' failed:"
+        " Invalid version, need 'glib-2.0' ['>= 2.990', '< 3'] found '2.84.4'.",
+        ("glib-2.0", ">= 2.990, < 3", "2.84.4"),
+    ),
+    (
+        'Could NOT find ZLIB: Found unsuitable version "1.3.1", but required is at\n'
+        '  least "9.9" (found /usr/lib/x86_64-linux-gnu/libz.so, )',
+        ("ZLIB", ">= 9.9", "1.3.1"),
+    ),
+    (
+        'Could NOT find ZLIB: Found unsuitable version "1.3.1", but required is\n'
+        '  exact version "1.2" (found /usr/lib64/libz.so, )',
+        ("ZLIB", "= 1.2", "1.3.1"),
+    ),
+    (
+        '  Could not find a configuration file for package "zstd" that is compatible\n'
+        '  with requested version "9.9".\n\n'
+        "  The following configuration files were considered but not accepted:\n\n"
+        "    /usr/lib/x86_64-linux-gnu/cmake/zstd/zstdConfig.cmake, version: 1.5.7\n",
+        ("zstd", "9.9", "1.5.7"),
+    ),
+    (
+        '00version.go:44:2: error: #error "confluent-kafka-go requires librdkafka v2.16.0 or'
+        ' later. Install the latest version of librdkafka from the Confluent repositories"',
+        ("librdkafka", ">= 2.16.0", ""),
+    ),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), WRONG_VERSION)
+def test_a_library_with_the_wrong_version_is_not_a_missing_one(text, expected):
+    (wrong,) = survey.wrong_versions(text)
+    assert (wrong.name, wrong.needs, wrong.found) == expected
+    assert names_in(text) == []
+
+
+def test_a_missing_library_beside_a_wrong_version_is_still_named():
+    log = PKGCONF + "Package 'cairo', required by 'virtual:world', not found"
+    assert names_in(log) == ["cairo.pc"]
+    assert [wrong.name for wrong in survey.wrong_versions(log)] == ["glib-2.0"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Could NOT find ZLIB (missing: ZLIB_LIBRARY ZLIB_INCLUDE_DIR)",
+        "checking for glib-2.0 >= 2.990... yes",
+        "this project requires libfoo or later",
+    ],
+)
+def test_other_output_has_no_wrong_version(text):
+    assert survey.wrong_versions(text) == []
+
+
+def test_hostile_wrong_version_text_is_read_in_linear_time():
+    start = time.perf_counter()
+    for part in (
+        "Package 'a' has version '",
+        "requires liba v1.",
+        "Could NOT find a: ",
+        "'>= 1', ",
+    ):
+        survey.wrong_versions(part * 40_000)
+    survey.wrong_versions('for package "a" that is compatible with requested version "1"' * 5_000)
+    assert time.perf_counter() - start < 3
+
+
+def test_find_says_the_version_is_wrong_and_installs_nothing(capsys):
+    code = cli.main(["find", "--distro", "debian:13", PKGCONF])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "glib-2.0" in out and "2.84.4" in out and ">= 2.990" in out
+    assert "apt-get" not in out
+
+
+def test_find_formats_for_programs_tell_the_wrong_version(capsys):
+    assert cli.main(["find", "--distro", "debian:13", "--format", "json", PKGCONF]) == 1
+    entry = json.loads(capsys.readouterr().out)["glib-2.0"]["wrong_version"]
+    assert (entry["found"], entry["needs"]) == ("2.84.4", ">= 2.990")
+    assert "installing its package again" in entry["advice"].lower()
+
+    assert cli.main(["find", "--distro", "debian:13", "--format", "packages", PKGCONF]) == 1
+    out, err = capsys.readouterr()
+    assert out == "" and "2.84.4" in err
+
+
+def test_a_hostile_version_cannot_reach_the_terminal(capsys):
+    cli.main(["find", "Package 'a' has version '\x1b[31m1', required version is '>= 2'"])
+    out, err = capsys.readouterr()
+    assert "\x1b" not in out + err

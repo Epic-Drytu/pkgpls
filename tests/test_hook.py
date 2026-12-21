@@ -212,3 +212,30 @@ def test_a_symbol_version_is_explained_not_installed(capsys, fake_system):
     context = out["hookSpecificOutput"]["additionalContext"]
     assert "CXXABI_1.3.17" in context and "libstdc++ comes with the release" in context
     assert "apt-get" not in context and fake_system == []
+
+
+WRONG = "Package 'glib-2.0' has version '2.84.4', required version is '>= 2.990'"
+
+
+@pytest.mark.parametrize("command", ["./configure", "docker run app ./configure"])
+def test_a_wrong_version_is_explained_not_installed(command, capsys, fake_system):
+    _, out = call(failure(WRONG, command), capsys)
+    context = out["hookSpecificOutput"]["additionalContext"]
+    assert "glib-2.0" in context and "2.84.4" in context and ">= 2.990" in context
+    assert "apt-get" not in context and "missing" not in context and fake_system == []
+
+
+def test_a_command_that_worked_despite_a_wrong_version_is_left_alone(capsys):
+    payload = {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": "cmake -B build"},
+        "tool_response": {"stdout": WRONG, "stderr": ""},
+    }
+    assert call(payload, capsys) == (0, None)
+
+
+def test_quick_look_sees_every_wrong_version():
+    from test_survey import WRONG_VERSION
+
+    assert all(hook.might_be_missing(text) for text, _ in WRONG_VERSION)

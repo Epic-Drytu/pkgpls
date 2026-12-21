@@ -96,7 +96,10 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         ),
         (rf"(?<![\w.+-])({_CONFIG}):? not found", "{}"),
         (rf"(?:Could not run |No such file or directory: {_QUOTE})({_CONFIG})\b", "{}"),
-        (rf"Could NOT find ({_MODULE})", "cmake:{}"),  # CMake find modules
+        (
+            rf"Could NOT find ({_MODULE})(?![\w.+-]|: Found unsuitable)",
+            "cmake:{}",
+        ),  # CMake find modules
         (rf"package configuration file provided by {_QUOTE}?\"?({_MODULE})", "cmake:{}"),
         (rf"Configuration failed because ({_MODULE}) was not found", _r_missing),  # R packages
         (rf"pkg-config knows about ({_MODULE})\.\.\. no", "{}.pc"),  # R and autoconf scripts
@@ -146,6 +149,50 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         # ctypes and cffi, which take Windows-style names such as gobject-2.0-0 too
         (rf"cannot load library {_QUOTE}({_DOTTED}){_QUOTE}", _library_file),
         (rf"no library called {_QUOTE}({_DOTTED}){_QUOTE} was found", _library_file),
+    )
+]
+# The library is there, with a version that the build does not take. Groups: name, needs, found.
+_NUMBER = r"[\w.+~:-]{1,60}"
+_NEEDS = rf"[<>=!]{{1,2}} ?{_NUMBER}"
+_WRONG_VERSIONS = [
+    (re.compile(pattern), needs)
+    for pattern, needs in (
+        (  # pkgconf
+            rf"Package '(?P<name>{_MODULE})' has version '(?P<found>{_NUMBER})',"
+            rf" required version is '(?P<needs>{_NEEDS})'",
+            "{}",
+        ),
+        (  # pkg-config
+            rf"(?:Requested|requires) '(?P<name>{_MODULE}) (?P<needs>{_NEEDS})'"
+            rf" but version of [^\n]{{1,80}}? is (?P<found>{_NUMBER})",
+            "{}",
+        ),
+        (  # Meson
+            rf"Invalid version, need '(?P<name>{_MODULE})'"
+            rf" \[(?P<needs>'{_NEEDS}'(?:, '{_NEEDS}'){{0,5}})\] found '(?P<found>{_NUMBER})'",
+            "{}",
+        ),
+        (  # CMake's find modules, which wrap the line anywhere
+            rf"Could NOT find (?P<name>{_MODULE}): Found\s+unsuitable\s+version"
+            rf"\s+\"(?P<found>{_NUMBER})\",\s+but\s+required\s+is\s+at\s+least"
+            rf"\s+\"(?P<needs>{_NUMBER})\"",
+            ">= {}",
+        ),
+        (
+            rf"Could NOT find (?P<name>{_MODULE}): Found\s+unsuitable\s+version"
+            rf"\s+\"(?P<found>{_NUMBER})\",\s+but\s+required\s+is\s+exact\s+version"
+            rf"\s+\"(?P<needs>{_NUMBER})\"",
+            "= {}",
+        ),
+        (  # CMake packages
+            rf"for\s+package\s+\"(?P<name>{_MODULE})\"\s+that\s+is\s+compatible\s+with\s+requested"
+            rf"\s+version\s+\"(?P<needs>{_NUMBER})\"\.\s+The\s+following\s+configuration\s+files"
+            rf"\s+were\s+considered\s+but\s+not\s+accepted:\s+[^\s,]{{1,500}},"
+            rf"\s+version:\s+(?P<found>{_NUMBER})",
+            "{}",
+        ),
+        # An #error of the source: confluent-kafka-go
+        (r"requires (?P<name>lib[\w+-]+) v?(?P<needs>\d[\d.]{0,30}) or later", ">= {}"),
     )
 ]
 # A configure script probes for many headers that it can do without, so a whole log names them
@@ -207,7 +254,7 @@ def names_in(text: str) -> list[str]:
     # A build that points to its log failed, and the end of the log says why
     found = logged_errors(text) + errors_in(text, probes=True)
     found += [match[0] for match in _VERSION.finditer(text)]
-    if not found:
+    if not found and not wrong_versions(text):
         # A whole build log also names many files that are fine, so plain names are the last resort.
         matches = _NAMES.finditer(text)
         found = [m[0] for m in matches if not m["library"] or _is_library(m["library"])]
@@ -306,6 +353,41 @@ def provider(name: str, distro: Distro) -> str | None:
     else:
         module = name.removesuffix(".pc") if name.endswith(".pc") else _module_of(name)
     return distro.packages.get(f"pc:{module}") or distro.packages.get(f"bin:{name}")
+
+
+@dataclass(frozen=True)
+class WrongVersion:
+    """A library that is installed, with a version that the build does not take."""
+
+    name: str
+    needs: str
+    found: str
+    """Empty when the message does not tell it."""
+
+    @property
+    def advice(self) -> str:
+        has = f"{self.found} is installed" if self.found else "another version is installed"
+        accepts = self.found or "the installed one"
+        return (
+            f"This build needs {self.name} {self.needs}, and {has}. Installing its package again"
+            " changes nothing unless the release has an update. Otherwise build a version of the"
+            f" project that accepts {accepts}, use a release with a {self.name} that fits, or"
+            f" build {self.name} from source."
+        )
+
+
+def wrong_versions(text: str) -> list[WrongVersion]:
+    """The libraries that error messages say are there with the wrong version."""
+    found = [
+        WrongVersion(
+            match["name"],
+            needs.format(match["needs"].replace("'", "")),
+            match.groupdict().get("found") or "",
+        )
+        for error, needs in _WRONG_VERSIONS
+        for match in error.finditer(text)
+    ]
+    return list({wrong.name: wrong for wrong in reversed(found)}.values())[::-1]
 
 
 @dataclass(frozen=True)

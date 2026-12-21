@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Tells a library that is missing from one that is there with a version the build does not take.
+  pkgconf's `Package 'glib-2.0' has version '2.84.4', required version is '>= 2.990'` got no
+  answer, and CMake's `Could NOT find ZLIB: Found unsuitable version` got the package that was
+  already installed. `find`, the MCP server and the agent hook now say which version is needed,
+  which one is there, and that installing it again changes nothing. Reads pkgconf, pkg-config,
+  Meson, CMake and confluent-kafka-go. The hook says it only when the command failed, as an
+  optional dependency may be too old without harm.
+
 ## 0.5.1 (2026-12-20)
 
 - `_dbm` and `_gdbm` of a Python built from source get their package on every release

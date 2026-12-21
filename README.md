@@ -611,7 +611,9 @@ Median of 5 runs on a 4-core machine, against running `ldd` on each native file:
   entries that exist only there or differ, and 1,742 x86-64 ones it must not suggest. That covers
   21 releases; Arch Linux has no official ARM64 port, so there it answers for x86-64.
 - **Only GLIBC, GLIBCXX, CXXABI and GCC versions are compared**, the ones that come with the
-  release, not those of other libraries.
+  release, not those of other libraries. When a build says that a library is installed with a
+  version it does not take, `find` and the agent hook explain it instead of naming a package, but
+  they do not say which releases have a version that fits.
 - **NixOS and Gentoo are not covered.** They do not map a library to one installable package.
 
 ## Roadmap
@@ -620,9 +622,9 @@ Planned in the open, in [Roadmap to 1.0](https://github.com/lucas-gonzales-dev/p
 
 - **0.5.1:** build errors of R, Python, npm, Ruby and Rust packages, measured in clean images
   ([#5](https://github.com/lucas-gonzales-dev/pkgpls/issues/5), [#6](https://github.com/lucas-gonzales-dev/pkgpls/issues/6), done); one-click install in Cursor, VS Code and Gemini CLI; ARM64 ([#4](https://github.com/lucas-gonzales-dev/pkgpls/issues/4)); native `dlopen` ([#3](https://github.com/lucas-gonzales-dev/pkgpls/issues/3)); CXXABI and GCC
-  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); `_dbm` and `_gdbm` ([#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1)).
-- **0.6:** Go with cgo ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11), done); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10), done); maps
-  refreshed every week again.
+  symbol versions ([#2](https://github.com/lucas-gonzales-dev/pkgpls/issues/2)); `_dbm` and `_gdbm` ([#1](https://github.com/lucas-gonzales-dev/pkgpls/issues/1)); Go with cgo
+  ([#11](https://github.com/lucas-gonzales-dev/pkgpls/issues/11)); Rust on Fedora and Alpine ([#10](https://github.com/lucas-gonzales-dev/pkgpls/issues/10)).
+- **0.6:** libraries with a version the build does not take (done); maps refreshed every week again.
 - **0.7:** devcontainer feature and pre-commit hook ([#7](https://github.com/lucas-gonzales-dev/pkgpls/issues/7)).
 
 Ideas and questions go to [Discussions](https://github.com/lucas-gonzales-dev/pkgpls/discussions).

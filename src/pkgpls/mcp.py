@@ -55,7 +55,8 @@ TOOLS: list[dict[str, Any]] = [
             "('fatal error: openssl/ssl.h', '-lz'), pkg-config, Meson, Cargo, CMake "
             "('Could NOT find ZLIB') and configure output, and what a Python built from source "
             "lacks. Give it the error text or a whole build log. It answers from the official "
-            "package indexes of 22 releases, with the install command for each."
+            "package indexes of 22 releases, with the install command for each. When the library "
+            "is installed with a version the build does not take, it says so instead."
         ),
         "inputSchema": {
             "type": "object",

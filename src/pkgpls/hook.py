@@ -54,6 +54,11 @@ SIGNS = (
     "Did not find a compatible version",
     "valid shared libraries matching",
     "mkmf.log",
+    "required version is",
+    "but version of ",
+    "Invalid version, need",
+    "that is compatible",
+    " or later",
 )
 _SIGNS = re.compile("|".join(re.escape(sign) for sign in SIGNS))
 ELSEWHERE = re.compile(r"\b(docker|podman|nerdctl|kubectl|ssh|vagrant|lxc|distrobox|toolbox)\b")
@@ -99,14 +104,15 @@ def _answer(payload: Mapping[str, Any]) -> dict[str, Any] | None:
     output = _output(payload)[-MAX_OUTPUT_READ:]
     if not might_be_missing(output):
         return None
-    from .survey import errors_in, logged_errors
+    from .survey import errors_in, logged_errors, wrong_versions
 
     names = logged_errors(output) + errors_in(output, probes=event == "PostToolUseFailure")
     names = list(dict.fromkeys(names))
-    if not names:
-        return None
+    # A build that went on did without the library
+    wrong = wrong_versions(output) if event == "PostToolUseFailure" else []
     command = str((payload.get("tool_input") or {}).get("command", ""))
-    context = _context(names, command)
+    parts = [_context(names, command)] if names else []
+    context = _cut("\n".join([*filter(None, parts), *(item.advice for item in wrong)]))
     if not context:
         return None
     return {"hookSpecificOutput": {"hookEventName": event, "additionalContext": context}}

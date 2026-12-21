@@ -34,6 +34,7 @@ from .survey import (
     provider,
     survey,
     version_advice,
+    wrong_versions,
 )
 from .verify import OFFICIAL, NoPackageManager, verify
 
@@ -92,15 +93,18 @@ def _read_stdin() -> str:
 
 def _find(args: argparse.Namespace) -> int:
     text = _read_stdin() if args.text == ["-"] else " ".join(args.text)
-    names = names_in(text)
-    if not names:
+    names, wrong = names_in(text), wrong_versions(text)
+    if not names and not wrong:
         print(
             "pkgpls: nothing there names a library, a header or a pkg-config module",
             file=sys.stderr,
         )
         return 2
     if args.format == "packages":
-        return _print_packages_for(args.distro or host_distro_id(), names)
+        code = _print_packages_for(args.distro or host_distro_id(), names) if names else 1
+        for item in wrong:
+            print(f"pkgpls: {_safe(item.advice)}", file=sys.stderr)
+        return 1 if wrong else code
     distros = [find_distro(name) for name in ([args.distro] if args.distro else supported())]
     answers = {
         name: {d.id: found for d in distros if (found := provider(name, d))} for name in names
@@ -108,12 +112,21 @@ def _find(args: argparse.Namespace) -> int:
     chosen = distros[0] if args.distro else None
     elsewhere = {name: _elsewhere(name) for name, found in answers.items() if chosen and not found}
     if args.format == "json":
-        print(json.dumps(_answers_report(answers, elsewhere, chosen), indent=2))
+        report = _answers_report(answers, elsewhere, chosen)
+        report |= {
+            item.name: {
+                "wrong_version": {"needs": item.needs, "found": item.found, "advice": item.advice}
+            }
+            for item in wrong
+        }
+        print(json.dumps(report, indent=2))
     else:
         _print_answers(answers, elsewhere, chosen)
         _print_command_for(args.distro or host_distro_id(), names, unattended=bool(args.distro))
+        for position, item in enumerate(wrong):
+            print("\n" * bool(names or position) + textwrap.fill(_safe(item.advice), 96))
     answered = (found or pip_packages(n) or from_driver(n) for n, found in answers.items())
-    return 0 if all(answered) else 1
+    return 0 if all(answered) and not wrong else 1
 
 
 def _print_packages_for(wanted: str | None, names: Sequence[str]) -> int:
