@@ -72,6 +72,16 @@ def _r_missing(name: str) -> str:
     return f"{name}.pc"
 
 
+def _cmake_tool(name: str) -> str:
+    """CMake names a compiler by its language, C or CXX, and make or Ninja by its generator."""
+    tools = {"C": "cc", "CXX": "c++", "Ninja": "ninja", "Unix Makefiles": "make"}
+    return f"bin:{tools[name]}"
+
+
+def _linked(names: str) -> str:
+    return " ".join(f"-l{name}" for name in names.split(", "))
+
+
 # How loaders, compilers, linkers and pkg-config say that something is missing.
 _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
     (re.compile(pattern), kind)
@@ -81,13 +91,25 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"Error loading shared library ({_DOTTED})", "{}"),  # musl
         (rf"({_LIBRARY}) => not found", "{}"),  # ldd
         (rf"fatal error: ({_HEADER}): No such file", "{}"),  # GCC
-        (rf"fatal error: {_QUOTE}({_HEADER}){_QUOTE} file not found", "{}"),  # Clang
+        (rf"error: {_QUOTE}({_HEADER}){_QUOTE} file not found", "{}"),  # Clang, Swift, Zig
+        (rf"Missing \(or bad\) header file: ({_HEADER})", "{}"),  # Cabal
+        (rf"No file ({_HEADER}) in /", "{}"),  # LuaRocks
         (  # ls or cat, as an agent looks for a header before it compiles
             rf"/usr/include/(?:[\w]+-linux-[\w]+/)?({_HEADER}){_QUOTE}?: No such file or directory",
             "{}",
         ),
         (rf"cannot find -l({_MODULE})", "-l{}"),  # ld
         (rf"unable to find library -l({_MODULE})", "-l{}"),  # lld
+        (rf"mold: (?:fatal|error): library not found: ({_MODULE})", "-l{}"),
+        (rf"unable to find dynamic system library '({_MODULE})'", "-l{}"),  # Zig
+        (rf"(?:shared|static) library '({_MODULE})' not found", "-l{}"),  # Meson
+        (  # Cabal
+            rf"Missing \(or bad\) C librar(?:y|ies): ({_MODULE}(?:, {_MODULE}){{0,30}})",
+            _linked,
+        ),
+        (rf"Unable to load shared library '({_DOTTED})' or one of", _library_file),  # .NET
+        (r"Couldn't find a valid ICU (package)", "libicuuc.so"),  # .NET
+        (r"(cursor0) is needed to load the Qt xcb platform", "libxcb-cursor.so.0"),
         (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} not found(?:, | \()tried pkg", "{}.pc"),  # Meson
         (rf"Dependency {_QUOTE}({_MODULE}){_QUOTE} is required but not found", "{}.pc"),
         (rf"No package {_QUOTE}({_MODULE}){_QUOTE} found", "{}.pc"),
@@ -110,6 +132,33 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         # A program, not a library: protoc, h5cc, dot
         (rf"\b(?:ba|da|z)?sh: (?:\w+ )?(?:\d+: )?({_PROGRAM}): (?:command )?not found", "bin:{}"),
         (rf"Failed to run ({_PROGRAM})\b", "bin:{}"),
+        (rf"\bzsh: command not found: ({_PROGRAM})(?![\w./+-])", "bin:{}"),
+        (rf"\bfish: Unknown command: ({_PROGRAM})(?![\w./+-])", "bin:{}"),
+        (
+            rf"\benv: (?:can't execute )?{_QUOTE}({_PROGRAM}){_QUOTE}: No such file or directory",
+            "bin:{}",
+        ),
+        (
+            rf"\bmake(?:\[\d+\])?: (?!GNUmakefile|[Mm]akefile)({_PROGRAM}):"
+            r" (?:No such file or directory|Command not found)",
+            "bin:{}",
+        ),
+        (r"no acceptable (C) compiler found", _cmake_tool),  # autoconf
+        (r"No CMAKE_(C|CXX)_COMPILER could be found", _cmake_tool),
+        (r"build program corresponding to \"(Ninja|Unix Makefiles)\"", _cmake_tool),
+        (rf"Program '({_PROGRAM})' not found or not executable", "bin:{}"),  # Meson
+        (rf"Unknown compiler\(s\): \[\['({_PROGRAM})'", "bin:{}"),
+        (rf"Can't exec \"({_PROGRAM})\": No such file or directory", "bin:{}"),  # autoreconf
+        (rf"command '({_PROGRAM})' failed: No such file or directory", "bin:{}"),  # setuptools
+        (rf"Error: not found: ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # node-gyp
+        (rf"Error: spawn ({_PROGRAM}) ENOENT", "bin:{}"),  # Node.js
+        (rf"code ENOENT\n[^\n]{{0,20}}syscall spawn ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # npm
+        (rf"linker `({_PROGRAM})` not found", "bin:{}"),  # rustc
+        (rf"failed to find tool \"({_PROGRAM})\"", "bin:{}"),  # Rust's cc crate
+        (rf"is `({_PROGRAM})` not installed\?", "bin:{}"),  # Rust's cmake crate
+        (rf"Could not find `({_PROGRAM})`\. If", "bin:{}"),  # prost
+        (rf"Cannot run program \"({_PROGRAM})\"[^\n]{{0,200}}?error[=:] ?2\b", "bin:{}"),  # Java
+        (rf"Errno::ENOENT: No such file or directory - ({_PROGRAM})(?![\w./+-])", "bin:{}"),
         # Ubuntu's command-not-found, in any language: the program, then how to install it
         (rf"'({_PROGRAM})'[^\n]{{1,120}}:\n{{1,2}}sudo (?:apt|snap) {{1,2}}install ", "bin:{}"),
         (rf'exec: "({_PROGRAM})": executable file not found in \$PATH', "bin:{}"),  # Go
@@ -275,11 +324,12 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
     """
     text = in_english(text)
     found = [
-        kind(name) if callable(kind) else kind.format(name)
+        missing
         for error, kind in _ERRORS
         for match in error.finditer(text)
         if (name := next(group for group in match.groups() if group))
         and (not error.pattern.startswith(_LIBRARY_ERRORS) or _is_library(name))
+        for missing in (kind(name) if callable(kind) else kind.format(name)).split()
     ]
     if not found and probes:
         found = [match[1] for match in _PROBE.finditer(text)]
@@ -359,6 +409,8 @@ def provider(name: str, distro: Distro) -> str | None:
     else:
         module = name.removesuffix(".pc") if name.endswith(".pc") else _module_of(name)
     package = distro.packages.get(f"pc:{module}")
+    if not package and name.startswith("-l"):  # -lpcre, whose module is libpcre
+        package = distro.packages.get(f"pc:lib{name[2:]}")
     return package if package or _is_library(name) else distro.packages.get(f"bin:{name}")
 
 

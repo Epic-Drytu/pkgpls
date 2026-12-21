@@ -105,6 +105,11 @@
 "pc:linux" = "linux-api-headers"
 
 [debian.fallback]
+# Made by update-alternatives when gcc, g++ and automake are installed
+"bin:cc" = "gcc"
+"bin:c++" = "g++"
+"bin:aclocal" = "automake"
+"bin:automake" = "automake"
 "gdbm.h" = "libgdbm-dev"
 "ndbm.h" = "libgdbm-compat-dev"
 "pc:pkg-config" = "pkg-config"
@@ -171,6 +176,11 @@
 "pc:linux" = "linux-glibc-devel"
 
 [ubuntu.fallback]
+# Made by update-alternatives when gcc, g++ and automake are installed
+"bin:cc" = "gcc"
+"bin:c++" = "g++"
+"bin:aclocal" = "automake"
+"bin:automake" = "automake"
 "gdbm.h" = "libgdbm-dev"
 "ndbm.h" = "libgdbm-compat-dev"
 "pc:pkg-config" = "pkg-config"
@@ -188,6 +198,31 @@
 "pc:pam" = "libpam0g-dev"
 
 [void.fallback]
+# Void's index lists no programs. These are the ones that builds miss most.
+"bin:cc" = "gcc"
+"bin:c++" = "gcc"
+"bin:gcc" = "gcc"
+"bin:g++" = "gcc"
+"bin:make" = "make"
+"bin:cmake" = "cmake"
+"bin:ninja" = "ninja"
+"bin:git" = "git"
+"bin:aclocal" = "automake"
+"bin:automake" = "automake"
+"bin:autoconf" = "autoconf"
+"bin:autoreconf" = "autoconf"
+"bin:libtoolize" = "libtool"
+"bin:protoc" = "protobuf"
+"bin:node" = "nodejs"
+"bin:npm" = "nodejs"
+"bin:ffmpeg" = "ffmpeg"
+"bin:gperf" = "gperf"
+"bin:bison" = "bison"
+"bin:flex" = "flex"
+"bin:nasm" = "nasm"
+"bin:perl" = "perl"
+"bin:python3" = "python3"
+"bin:dot" = "graphviz"
 "gdbm.h" = "gdbm-devel"
 "ndbm.h" = "gdbm-devel"
 "pc:pkg-config" = "pkgconf"
@@ -241,6 +276,7 @@
 "pc:zlib" = "zlib-devel"
 
 [wolfi.fallback]
+"bin:cc" = "gcc"
 "gdbm.h" = "gdbm-dev"
 "ndbm.h" = "gdbm-dev"
 "pc:pkg-config" = "pkgconf"

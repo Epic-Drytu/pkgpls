@@ -22,6 +22,7 @@ def fake_system(tmp_path_factory, monkeypatch):
     monkeypatch.setattr(distro, "DATA", data)
     monkeypatch.setattr(hook, "host_distro_id", lambda: "ubuntu:24.04")
     monkeypatch.setattr(hook, "is_root", lambda: False)
+    monkeypatch.setattr(hook, "is_installed", lambda name: False)
     checked = []
 
     def fake_verify(packages):
@@ -239,3 +240,103 @@ def test_quick_look_sees_every_wrong_version():
     from test_survey import WRONG_VERSION
 
     assert all(hook.might_be_missing(text) for text, _ in WRONG_VERSION)
+
+
+GL_ERROR = "OSError: libGL.so.1: cannot open shared object file"
+
+
+def success(command, stdout, **more):
+    return {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "Bash",
+        "tool_input": {"command": command},
+        "tool_response": {"stdout": stdout, "stderr": ""},
+        **more,
+    }
+
+
+@pytest.mark.parametrize(
+    "command", ["cat app.py", "cd sub && sed -n 1,9p app.py; python3 x", "head {root}/sub/app.py"]
+)
+def test_an_error_written_in_a_source_file_was_read_not_hit(tmp_path, capsys, command):
+    """A session that read this project's own source was told to install libgl1."""
+    (tmp_path / "sub").mkdir()
+    for folder in (tmp_path, tmp_path / "sub"):
+        (folder / "app.py").write_text(f"# {GL_ERROR}\n")
+    payload = success(command.format(root=tmp_path), f"# {GL_ERROR}", cwd=str(tmp_path))
+    assert call(payload, capsys) == (0, None)
+
+
+def test_an_error_that_a_program_hit_still_counts_when_its_source_is_named(tmp_path, capsys):
+    (tmp_path / "app.py").write_text("import cv2\n")
+    _, out = call(success("python3 app.py | tail", GL_ERROR, cwd=str(tmp_path)), capsys)
+    assert "libgl1" in out["hookSpecificOutput"]["additionalContext"]
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "grep -rn 'cannot open|x' src | head",
+        "git diff",
+        "cd a && git log -p | head -50",
+        "rg libGL",
+    ],
+)
+def test_searching_the_source_is_not_an_error(command, capsys):
+    assert call(success(command, GL_ERROR), capsys) == (0, None)
+
+
+@pytest.mark.parametrize("command", ["cat build.log", "grep -n error build.log", "tail -5 out.txt"])
+def test_reading_a_log_still_counts(command, capsys):
+    assert call(success(command, GL_ERROR), capsys)[1]
+
+
+def test_a_program_that_is_here_is_not_missing(monkeypatch, capsys):
+    """It was missing somewhere else: in a sandbox, a chroot or another PATH."""
+    monkeypatch.setattr(hook, "is_installed", lambda name: name == "gcc")
+    assert call(failure("bash: line 1: gcc: command not found"), capsys) == (0, None)
+
+
+def test_a_fifo_named_like_source_does_not_hang_the_hook(tmp_path, capsys):
+    import os
+
+    os.mkfifo(tmp_path / "app.py")
+    assert call(success("cat app.py", GL_ERROR, cwd=str(tmp_path)), capsys)[1]
+
+
+# The same hook under other agents, in the shapes their documentation and source give.
+OTHER_AGENTS = {
+    "codex": success("python3 app.py", "") | {"tool_response": GL_ERROR},
+    "gemini": {
+        "hook_event_name": "AfterTool",
+        "tool_name": "run_shell_command",
+        "tool_input": {"command": "python3 app.py"},
+        "tool_response": {"llmContent": f"Output: {GL_ERROR}\nExit Code: 1", "returnDisplay": ""},
+    },
+    "qwen": {
+        "hook_event_name": "PostToolUse",
+        "tool_name": "run_shell_command",
+        "tool_input": {"command": "python3 app.py"},
+        "tool_response": {"llmContent": [{"text": GL_ERROR}], "returnDisplay": ""},
+    },
+}
+
+
+@pytest.mark.parametrize("agent", OTHER_AGENTS)
+def test_other_agents_get_the_same_answer(agent, capsys):
+    payload = OTHER_AGENTS[agent]
+    out = call(payload, capsys)[1]["hookSpecificOutput"]
+    assert out["hookEventName"] == payload["hook_event_name"]
+    assert (
+        "sudo apt-get install" in out["additionalContext"] and "libgl1" in out["additionalContext"]
+    )
+
+
+def test_a_configure_that_failed_under_gemini_counts_its_probes(capsys):
+    probe = "checking for fuse.h... no\nconfigure: error: stop"
+    for code, expected in ((1, True), (0, False)):
+        payload = json.loads(json.dumps(OTHER_AGENTS["gemini"]))
+        text = f"Output: {probe}\n" + (f"Exit Code: {code}" if code else "")
+        payload["tool_response"]["llmContent"] = text.replace("fuse.h", "GL-config")
+        names = hook.names_missing(payload)
+        assert bool(names) is expected

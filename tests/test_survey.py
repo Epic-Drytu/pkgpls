@@ -783,3 +783,115 @@ def test_a_header_looked_for_and_not_there(text, name):
 )
 def test_other_files_not_there_are_not_headers_of_a_package(text):
     assert survey.errors_in(text, probes=False) == []
+
+
+# From the programs themselves, run without the tool they need, or from their source code.
+MISSING_PROGRAMS = [
+    ("configure: error: no acceptable C compiler found in $PATH", ["bin:cc"]),
+    (
+        "gcc -c a.c\nmake: gcc: No such file or directory\nmake: *** [Makefile:2: a] Error 127",
+        ["bin:gcc"],
+    ),
+    ("make[2]: protoc: No such file or directory", ["bin:protoc"]),
+    ("zsh: command not found: cmake", ["bin:cmake"]),
+    ("fish: Unknown command: cmake", ["bin:cmake"]),
+    (
+        "env: node: No such file or directory".replace("node", "\u2018node\u2019"),
+        ["bin:node"],
+    ),
+    ("/usr/bin/env: 'node': No such file or directory", ["bin:node"]),
+    ("env: can't execute 'node': No such file or directory", ["bin:node"]),  # BusyBox
+    (
+        "error: command 'x86_64-linux-gnu-gcc' failed: No such file or directory",
+        ["bin:x86_64-linux-gnu-gcc"],
+    ),
+    ("gyp ERR! stack Error: not found: make", ["bin:make"]),
+    ("Error: spawn ffmpeg ENOENT\n    at ChildProcess._handle.onexit", ["bin:ffmpeg"]),
+    ("npm ERR! code ENOENT\nnpm ERR! syscall spawn git\nnpm ERR! path git", ["bin:git"]),
+    (
+        "error: linker `cc` not found\n  |\n  = note: No such file or directory (os error 2)",
+        ["bin:cc"],
+    ),
+    ('error occurred in cc-rs: failed to find tool "c++": No such file or directory', ["bin:c++"]),
+    ("No such file or directory (os error 2)\nis `cmake` not installed?", ["bin:cmake"]),
+    ("Could not find `protoc`. If `protoc` is installed, try setting the `PROTOC`", ["bin:protoc"]),
+    (
+        "  No CMAKE_C_COMPILER could be found.\n  No CMAKE_CXX_COMPILER could be found.",
+        ["bin:cc", "bin:c++"],
+    ),
+    ('CMake was unable to find a build program corresponding to "Ninja".', ["bin:ninja"]),
+    ('CMake was unable to find a build program corresponding to "Unix Makefiles".', ["bin:make"]),
+    ("meson.build:2:2: ERROR: Program 'gperf' not found or not executable", ["bin:gperf"]),
+    ("meson.build:1:0: ERROR: Unknown compiler(s): [['cc'], ['gcc'], ['clang']]", ["bin:cc"]),
+    ('Can\'t exec "aclocal": No such file or directory at /usr/share/autoconf', ["bin:aclocal"]),
+    (
+        'java.io.IOException: Cannot run program "dot": error=2, No such file or directory',
+        ["bin:dot"],
+    ),
+    ("Errno::ENOENT: No such file or directory - convert", ["bin:convert"]),
+]
+MISSING_LIBRARIES = [
+    ("meson.build:2:24: ERROR: C shared or static library 'zstd' not found", ["-lzstd"]),
+    ("* Missing (or bad) C library: pcre", ["-lpcre"]),
+    ("* Missing (or bad) C libraries: gmp, z", ["-lgmp", "-lz"]),
+    ("* Missing (or bad) header file: zlib.h", ["zlib.h"]),
+    ("foo.m:1:9: error: 'zlib.h' file not found", ["zlib.h"]),
+    ("error: unable to find dynamic system library 'z' using strategy 'paths_first'", ["-lz"]),
+    ("mold: fatal: library not found: ssl", ["-lssl"]),
+    (
+        "DllNotFoundException: Unable to load shared library 'libgdiplus' or one of its",
+        ["libgdiplus.so"],
+    ),
+    ("Couldn't find a valid ICU package installed on the system.", ["libicuuc.so"]),
+    (
+        "Could not find header file for OPENSSL\n  No file openssl/ssl.h in /usr/include",
+        ["openssl/ssl.h"],
+    ),
+    (
+        "From 6.5.0, xcb-cursor0 or libxcb-cursor0 is needed to load the Qt xcb platform",
+        ["libxcb-cursor.so.0"],
+    ),
+]
+
+
+@pytest.mark.parametrize(("text", "names"), MISSING_PROGRAMS + MISSING_LIBRARIES)
+def test_what_more_languages_and_build_tools_say(text, names):
+    from pkgpls import hook
+
+    assert survey.errors_in(text, probes=False) == names
+    assert hook.might_be_missing(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "make: ./gen.sh: No such file or directory",
+        "make: Makefile: No such file or directory",
+        "Error: spawn ./run.sh ENOENT",
+        "Errno::ENOENT: No such file or directory - config.yml",
+        "cat: notes.md: No such file or directory",
+        "env: ./tool: No such file or directory".replace("./tool", "\u2018./tool\u2019"),
+        "GET /favicon.ico 404 Not Found",
+        "KeyError: 'x' not found in list",
+    ],
+)
+def test_files_of_the_project_are_not_programs(text):
+    assert survey.errors_in(text, probes=False) == []
+
+
+@pytest.mark.parametrize(
+    "release", ["debian:13", "ubuntu:24.04", "wolfi", "void", "fedora:45", "amazonlinux:2023"]
+)
+def test_every_release_has_the_compilers_and_build_programs(release):
+    from pkgpls.distro import find_distro
+
+    distro = find_distro(release, "x86_64")
+    programs = ["cc", "c++", "gcc", "g++", "aclocal", "make", "cmake", "git", "node"]
+    assert [p for p in programs if not provider(f"bin:{p}", distro)] == []
+
+
+def test_a_library_to_link_is_found_by_the_name_of_its_module():
+    from pkgpls.distro import find_distro
+
+    assert provider("-lpcre", find_distro("ubuntu:24.04", "x86_64")) == "libpcre3-dev"
+    assert provider("-lnosuchthing", find_distro("ubuntu:24.04", "x86_64")) is None

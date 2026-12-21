@@ -191,7 +191,7 @@ def test_verify_packages_reports_where_each_package_comes_from(monkeypatch):
     assert report["packages"][0]["verdict"] == "official"
 
 
-@pytest.mark.parametrize("packages", [[], "libfuse2t64", [1], ["x"] * 65])
+@pytest.mark.parametrize("packages", [[], [1], ["x"] * 65])
 def test_verify_packages_wants_a_short_list_of_names(packages):
     assert call("verify_packages", {"packages": packages})["isError"] is True
 
@@ -234,3 +234,42 @@ def test_the_gemini_extension_starts_this_server_at_this_version():
     assert extension["version"] == project["version"] == plugin["version"]
     assert extension["mcpServers"]["pkgpls"] == {"command": "uvx", "args": ["pkgpls", "mcp"]}
     assert (root / extension["contextFileName"]).is_file()
+
+
+# Rules of the APIs that MCP clients hand these tools to: OpenAI, Gemini, Qwen, Claude
+def test_every_vendor_takes_the_tools():
+    import re
+
+    for tool in mcp.TOOLS:
+        # Claude Code and Gemini CLI prefix the names, and the whole has 64 characters at most
+        for prefix in ("mcp__plugin_pkgpls_pkgpls__", "mcp_pkgpls_"):
+            assert re.fullmatch(r"[a-zA-Z0-9_-]{1,63}", prefix + tool["name"])
+        assert len(tool["description"]) <= 1024
+        schema = tool["inputSchema"]
+        assert schema["type"] == "object" and set(schema["required"]) <= set(schema["properties"])
+        for value in schema["properties"].values():
+            assert value["type"] in ("string", "array") and value["description"]
+            assert set(value) <= {"type", "description", "items", "minItems", "maxItems"}
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        ("scan_files", {"paths": "{app}", "distro": "Debian 13"}),
+        ("scan_files", {"paths": '["{app}"]', "distro": "debian:trixie"}),
+        ("scan_files", '{"paths": ["{app}"], "distro": "debian:13"}'),
+        ("find_package", {"text": ["libz.so.1: cannot open shared object file"]}),
+        ("find_package", {"text": "libz.so.1", "distro": "null"}),
+    ],
+)
+def test_arguments_as_weaker_models_write_them(tool, arguments, tmp_path):
+    app = tmp_path / "app"
+    write_elf(app, needed=["libz.so.1"])
+    raw = json.dumps(arguments).replace("{app}", str(app))
+    [answer] = talk(request("tools/call", {"name": tool, "arguments": json.loads(raw)}))
+    assert answer["result"]["isError"] is False
+    assert "zlib" in answer["result"]["content"][0]["text"]
+
+
+def test_package_names_in_one_string():
+    assert mcp._argv("verify_packages", {"packages": "gcc, make"})[-2:] == ["gcc", "make"]

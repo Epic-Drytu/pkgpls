@@ -307,3 +307,31 @@ def test_a_map_that_changed_is_read_again(tmp_path):
     before = distro.find_distro("debian:13").packages["libGL.so.1"]
     write_map(distro.DATA / "debian-13.txt.gz", {"libGL.so.1": "another-package"})
     assert before != distro.find_distro("debian:13").packages["libGL.so.1"] == "another-package"
+
+
+@pytest.mark.parametrize(
+    ("asked", "release"),
+    [
+        ("Ubuntu 24.04", "ubuntu:24.04"),
+        ("Ubuntu 24.04.5 LTS", "ubuntu:24.04"),
+        ("ubuntu-24.04", "ubuntu:24.04"),
+        ("ubuntu24.04", "ubuntu:24.04"),
+        ("noble", "ubuntu:24.04"),
+        ("debian:trixie", "debian:13"),
+        ("debian:trixie-slim", "debian:13"),
+        ("Debian GNU/Linux 13", "debian:13"),
+        ("AlmaLinux 9", "rhel:9"),
+        ("Arch Linux", "arch"),
+        ("alpine:latest", "alpine:3.25"),
+        ("Alpine Linux v3.25", "alpine:3.25"),
+        ("Rocky Linux 9", "rhel:9"),
+    ],
+)
+def test_a_release_as_people_and_models_write_it(asked, release):
+    assert find_distro(asked).id == release
+
+
+@pytest.mark.parametrize("asked", ["ubuntu:24.10", "windows 11", "null", "13", "macos"])
+def test_a_release_without_a_map_is_still_refused(asked):
+    with pytest.raises(UnknownDistro):
+        find_distro(asked)

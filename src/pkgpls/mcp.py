@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import re
 from collections.abc import Callable, Mapping
 from typing import IO, Any
 
@@ -146,11 +147,25 @@ def _instructions() -> str:
     )
 
 
+def _strings(value: object) -> object:
+    """A list, also when a model wrote it as text: '["gcc"]' or, for one item, 'gcc'."""
+    if isinstance(value, str) and value.strip():
+        with contextlib.suppress(ValueError):
+            if isinstance(items := json.loads(value), list):
+                return items
+        return [value]
+    return value
+
+
 def _argv(name: str, arguments: Mapping[str, Any]) -> list[str]:
     distro = arguments.get("distro")
+    if str(distro).strip().lower() in ("null", "none"):
+        distro = None
     option = ["--distro", str(distro)] if distro else []
     if name == "find_package":
         text = arguments.get("text")
+        if isinstance(text, list) and all(isinstance(line, str) for line in text):
+            text = "\n".join(text)
         if not isinstance(text, str) or not text.strip() or text.strip() == "-":
             raise ValueError("text must be the error message or the log")
         if len(text) > MAX_TEXT:
@@ -158,7 +173,9 @@ def _argv(name: str, arguments: Mapping[str, Any]) -> list[str]:
         # After --, text that starts with a dash is not taken for an option.
         return ["find", "--format", "json", *option, "--", text]
     if name == "verify_packages":
-        packages = arguments.get("packages")
+        packages = _strings(arguments.get("packages"))
+        if isinstance(packages, list) and len(packages) == 1 and isinstance(packages[0], str):
+            packages = re.split(r"[\s,]+", packages[0].strip())
         if (
             not isinstance(packages, list)
             or not packages
@@ -168,7 +185,7 @@ def _argv(name: str, arguments: Mapping[str, Any]) -> list[str]:
         if len(packages) > MAX_VERIFY:
             raise ValueError(f"more than {MAX_VERIFY} packages")
         return ["verify", "--format", "json", "--", *packages]
-    paths = arguments.get("paths")
+    paths = _strings(arguments.get("paths"))
     if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
         raise ValueError("paths must be a list of files or directories")
     if len(paths) > MAX_PATHS:
@@ -244,6 +261,11 @@ def _call_tool(params: Mapping[str, Any]) -> dict[str, Any]:
     if name not in {tool["name"] for tool in TOOLS}:
         raise _ProtocolError(_INVALID_PARAMS, f"unknown tool: {name!r}")
     arguments = params.get("arguments") or {}
+    if isinstance(
+        arguments, str
+    ):  # the OpenAI API writes them as text, and some clients pass it on
+        with contextlib.suppress(ValueError):
+            arguments = json.loads(arguments)
     if not isinstance(arguments, Mapping):
         raise _ProtocolError(_INVALID_PARAMS, "arguments must be an object")
     return _run(str(name), arguments)

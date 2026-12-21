@@ -43,6 +43,7 @@ _ALIASES = {
     "centos": "rhel",
     "ol": "rhel",
     "amzn": "amazonlinux",
+    "amazon": "amazonlinux",
     "archlinux": "arch",
     "opensuse-leap": "opensuse",
     "opensuse-tumbleweed": "tumbleweed",
@@ -251,13 +252,27 @@ def machine_arch() -> str:
     return host_arch()
 
 
+def _name_and_version(wanted: str) -> tuple[str, str]:
+    """("ubuntu", "24.04") for "Ubuntu 24.04 LTS", ubuntu-24.04, noble or ubuntu:noble."""
+    text = wanted[:80].lower().replace("gnu/linux", "").replace(" linux", "").strip()
+    name, colon, version = text.partition(":")
+    if not colon and (parts := re.fullmatch(r"([a-z][a-z /-]*?)[ _-]*v?(\d[\d.]*)(?: lts)?", text)):
+        name, version = parts.groups()
+    name = re.sub(r"[ /]+", "-", name)
+    name = _ALIASES.get(name, name)
+    version = version.partition("-")[0]  # an image tag, trixie-slim
+    release = _CODENAMES.get(version or name, "")
+    if release and (not version or release.startswith(f"{name}:")):
+        name, _, version = release.partition(":")
+    return name, "" if version == "latest" else version
+
+
 def find_distro(wanted: str, arch: str | None = None) -> Distro:
     """Accept "debian:13", a point release such as "debian:13.2", or "debian" for the newest.
 
     The map is for `arch`, this machine's CPU by default, where the release has a port for it.
     """
-    name, _, version = wanted.partition(":")
-    name = _ALIASES.get(name, name)
+    name, version = _name_and_version(wanted)
     for candidate in reversed(supported()):
         candidate_name, _, release = candidate.partition(":")
         if name == candidate_name and (
