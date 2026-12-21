@@ -512,6 +512,21 @@ Yours is missing? [It is often a few lines](https://github.com/lucas-gonzales-de
 
 It was compared with the systems themselves:
 
+- **Agents, with and without the plugin.** Six tasks on an Ubuntu 24.04 desktop, each given to
+  Claude Code in Portuguese as a user would ("run app.py; if it fails, give me one command that
+  installs what it needs"): three libraries renamed for 64-bit time, a Makefile with four C
+  libraries, `libaio.so.1` and `libssl.so.1.1`, which no package of 24.04 has, three desktop
+  libraries, and install lines for a binary on Debian 12, Fedora 45 and openSUSE Leap 16.0. Each
+  answer was checked against the package indexes:
+
+  | Model | With pkgpls | Without |
+  |---|---|---|
+  | Opus 5.5 | 6 of 6 | 5 of 6: ran out of time downloading Fedora's and openSUSE's indexes |
+  | Sonnet 5.5 | 6 of 6 | 5 of 6: `libzbar0` and `libgeos-c1v5`, names from before 24.04 |
+  | Haiku 5.5 | 5 of 6: right packages, plus three that `ldd` listed for this machine's libmagic | 4 of 6: ran out of time on `libssl.so.1.1`; `libodbc1`, which has `libodbc.so.1` and not the `.so.2` asked for, and `libgeos_c1t64`, which Leap 16.0 lacks |
+
+  17 of 18 with it, 14 of 18 without. Most of the misses without it are a package name from
+  another release, the kind of answer that looks right.
 - **The loader.** The 752 programs of an Arch Linux image, and three built with GCC 14 to need
   `CXXABI_1.3.15`, `GCC_13.0.0` and `GCC_14.0.0`, were checked on six clean systems (Debian 12
   and 13, Ubuntu 22.04, AlmaLinux 8 and 9, openSUSE Leap 15.6). `pkgpls` and `ldd` gave the same
