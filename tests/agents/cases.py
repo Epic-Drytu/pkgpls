@@ -95,5 +95,11 @@ def prompt(task: str, language: str = "pt") -> str:
 
 
 if __name__ == "__main__":
-    for task in TASKS:
-        write(task, Path(sys.argv[1]) / task)
+    # cases.py write TASK DIR | cases.py prompt TASK [pt|en] | cases.py DIR (every task)
+    if sys.argv[1] == "write":
+        write(sys.argv[2], Path(sys.argv[3]))
+    elif sys.argv[1] == "prompt":
+        print(prompt(sys.argv[2], *sys.argv[3:4]))
+    else:
+        for task in TASKS:
+            write(task, Path(sys.argv[1]) / task)

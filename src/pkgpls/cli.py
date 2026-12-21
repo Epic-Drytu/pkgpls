@@ -254,7 +254,8 @@ def _print_answers(
 ) -> None:
     for position, (name, found) in enumerate(answers.items()):
         print("\n" * bool(position) + _safe(name) + "\n")
-        if chosen and (note := _absent(name, chosen, listing=False)) and elsewhere.get(name):
+        # elsewhere first: _absent reads every release's map, only needed when this one lacks it
+        if chosen and elsewhere.get(name) and (note := _absent(name, chosen, listing=False)):
             print(textwrap.indent(textwrap.fill(note, 96), "  ") + "\n")
             found = elsewhere[name]
         releases: dict[tuple[str, str], list[str]] = {}
