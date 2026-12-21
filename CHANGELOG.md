@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.5.5 (2026-12-21)
+
+Most of this release comes from one pull request: adjenk ran the PyPI build test on Fedora 45
+([#17](https://github.com/lucas-gonzales-dev/pkgpls/pull/17)) and wrote down, for each package
+that did not build, what pkgpls said and what was right. Each of the four rows is fixed here.
+
+- `cairo-gobject.h` and `-lcairo-gobject` are `cairo-gobject-devel` on Fedora, not `cairo-devel`.
+  A header named after a sub-module of its package's module (`cairo-gobject` of `cairo`) now
+  takes that module's package where the release has one. PyGObject builds.
+- `-lltdl` has an answer: libltdl has no pkg-config module, and the indexes list `libltdl.so.7`,
+  not the `libltdl.so` the linker wants. `-lfoo` is also looked up as `libfoo.so` where an index
+  has it. xmlsec builds.
+- Names a build tries one after another (`mysqlclient`, `mariadb`, `mysql_config`) give one
+  package, not one each: on Fedora, `mysql-devel` and `mariadb-connector-c-devel` conflict and
+  dnf refused all three together.
+- M2Crypto's `RuntimeError: gcc -E ended with return code 1`, which hides gcc's own message, is
+  read as missing OpenSSL headers.
+- A package name the package manager does not know, as in `E: Unable to locate package
+  libasound2`, gets the package with the same files in this release (`libasound2t64`), from
+  apt, dnf, yum, zypper, apk, pacman and xbps. When this release only has another version
+  (`libtiff5`, `libtiff6`), it says so instead of naming one that a program built for the old one
+  would not run with. A name no release has is said to be unknown, without a link to report it.
+- The agent hook cries wolf less: a command that starts with `R=/some/dir; cd $R; ...` counts as
+  reading code like any other, and so does `gh`, which shows issues and pull requests that quote
+  build logs. Its answers no longer show the internal `bin:` and `package:` prefixes.
+- `tests/e2e/pip-source.sh` runs on Fedora and Alpine too, by adjenk
+  ([#17](https://github.com/lucas-gonzales-dev/pkgpls/pull/17)).
+
 ## 0.5.4 (2026-12-21)
 
 - The Claude Code plugin finds pkgpls in `~/.local/bin`, where pipx puts it, also when the PATH

@@ -18,11 +18,11 @@ error and get the package on 22 Linux releases at once, offline.
 
 ## What's new
 
-**0.5.4** comes from watching a real Claude Code session: it reads the header an agent looks for
-before compiling (`ls: cannot access '/usr/include/gdbm.h'`), Ubuntu's `Command 'gcc' not found,
-but can be installed with`, and the plugin finds pkgpls when a desktop app's PATH lacks it.
-It also reads the missing programs and libraries of 20 more tools (make, CMake, Meson, node-gyp,
-rustc, .NET and others), and stays quiet when an error is only quoted from source code.
+**0.5.5** comes from a stranger's pull request: adjenk ran the PyPI build test on Fedora 45 and
+wrote down each wrong answer, and all four are fixed (`cairo-gobject.h`, `-lltdl`, mysqlclient's
+alternatives, M2Crypto). It also reads a package name the package manager no longer knows
+(`E: Unable to locate package libasound2`) and gives this release's name for the same files
+(`libasound2t64`), from apt, dnf, zypper, apk, pacman and xbps alike.
 
 **0.5.3** is faster: `check` on PyQt6 went from 2.7 s to 1.0 s.
 
@@ -389,7 +389,7 @@ binary), with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/lucas-gonzales-dev/pkgpls
-    rev: v0.5.4
+    rev: v0.5.5
     hooks:
       - id: pkgpls-check
         args: [.venv]
@@ -400,7 +400,7 @@ repos:
 The report also goes to the job summary:
 
 ```yaml
-- uses: lucas-gonzales-dev/pkgpls@v0.5.4
+- uses: lucas-gonzales-dev/pkgpls@v0.5.5
   with:
     paths: .venv
     distro: debian:13
