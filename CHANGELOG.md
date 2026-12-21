@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Reads the message that Ubuntu's interactive shell prints for a missing program, in any
+  language: `Command 'pipx' not found, but can be installed with:`. A typo (`did you mean`) is
+  not taken for one.
+
 ## 0.5.3 (2026-12-21)
 
 - Faster when a release lacks some of the libraries: each map is opened once, not once per missing

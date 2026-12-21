@@ -106,6 +106,8 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         # A program, not a library: protoc, h5cc, dot
         (rf"\b(?:ba|da|z)?sh: (?:\w+ )?(?:\d+: )?({_PROGRAM}): (?:command )?not found", "bin:{}"),
         (rf"Failed to run ({_PROGRAM})\b", "bin:{}"),
+        # Ubuntu's command-not-found, in any language: the program, then how to install it
+        (rf"'({_PROGRAM})'[^\n]{{1,120}}:\n{{1,2}}sudo (?:apt|snap) {{1,2}}install ", "bin:{}"),
         (rf'exec: "({_PROGRAM})": executable file not found in \$PATH', "bin:{}"),  # Go
         (rf"Could not find `?({_PROGRAM})`? executable", "bin:{}"),
         (

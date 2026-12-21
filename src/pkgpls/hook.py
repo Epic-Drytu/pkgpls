@@ -59,6 +59,7 @@ SIGNS = (
     "Invalid version, need",
     "that is compatible",
     " or later",
+    "sudo ",
 )
 _SIGNS = re.compile("|".join(re.escape(sign) for sign in SIGNS))
 ELSEWHERE = re.compile(r"\b(docker|podman|nerdctl|kubectl|ssh|vagrant|lxc|distrobox|toolbox)\b")

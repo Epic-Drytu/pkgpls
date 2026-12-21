@@ -722,3 +722,25 @@ def test_a_library_is_not_looked_for_among_the_programs(monkeypatch):
     table = Table(b"\nlibz.so.1\tz\n", programs="never read")
     monkeypatch.setattr(Table, "_programs", property(lambda self: pytest.fail("read")))
     assert provider("libnone.so.1", Distro("debian:13", table)) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Command 'pipx' not found, but can be installed with:\nsudo apt install pipx",
+        "Comando 'pipx' não encontrado, mas poder ser instalado com:\nsudo apt install pipx",
+        "Command 'pipx' not found, but can be installed with:\n\n"
+        "sudo snap install pipx  # version 1.0, or\nsudo apt  install pipx  # version 1.4.3-1",
+    ],
+)
+def test_ubuntus_own_message_for_a_missing_program(text):
+    from pkgpls import hook
+
+    assert survey.errors_in(text, probes=False) == ["bin:pipx"]
+    assert hook.might_be_missing(text)
+
+
+def test_a_typo_is_not_a_missing_program():
+    typo = "Command 'gti' not found, did you mean:\n  command 'git' from deb git (1:2.43.0)\n"
+    typo += "Try: sudo apt install <deb name>"
+    assert survey.errors_in(typo, probes=False) == []

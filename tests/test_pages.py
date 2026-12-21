@@ -26,7 +26,8 @@ def test_the_docs_pin_and_present_this_version():
     pins += re.findall(r"pkgpls==([\d.]+\d)", (ROOT / "SECURITY.md").read_text())
     assert pins and set(pins) == {VERSION}
     assert f"**{VERSION}**" in README.partition("## What's new")[2].partition("\n## ")[0]
-    assert re.search(r"^## (\S+)", (ROOT / "CHANGELOG.md").read_text(), re.M)[1] == VERSION
+    releases = re.findall(r"^## (\d\S+)", (ROOT / "CHANGELOG.md").read_text(), re.M)
+    assert releases[0] == VERSION
 
 
 @pytest.mark.parametrize(
