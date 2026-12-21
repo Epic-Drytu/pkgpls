@@ -426,8 +426,21 @@ def version_advice(name: str) -> str:
 
 
 # Libraries with no pkg-config module, whose development files the indexes leave out (they list
-# libltdl.so.7, not libltdl.so): the package with them, by distro. xmlsec links with -lltdl.
+# libltdl.so.7, not libltdl.so): the package with them, by distro. xmlsec links with -lltdl, and
+# cgo packages that wrap C++ (grocksdb) with -lstdc++. Debian's is versioned, so g++ brings it.
 _DEVELOPMENT = {
+    "stdc++": {
+        "debian": "g++",
+        "ubuntu": "g++",
+        "fedora": "libstdc++-devel",
+        "rhel": "libstdc++-devel",
+        "amazonlinux": "libstdc++-devel",
+        "opensuse": "libstdc++-devel",
+        "tumbleweed": "libstdc++-devel",
+        "alpine": "libstdc++-dev",
+        "void": "libstdc++-devel",
+        "wolfi": "libstdc++-dev",
+    },
     "ltdl": {
         "debian": "libltdl-dev",
         "ubuntu": "libltdl-dev",

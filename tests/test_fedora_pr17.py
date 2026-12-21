@@ -68,3 +68,12 @@ def test_m2crypto_hides_what_gcc_said(capsys: pytest.CaptureFixture[str]) -> Non
     text = "error: command 'swig' failed: No such file or directory"
     assert main(["find", text, "--distro", "fedora:45", "--format", "packages"]) == 0
     assert capsys.readouterr().out.split() == ["swig"]
+
+
+@pytest.mark.parametrize(
+    ("release", "package"),
+    [("fedora:45", "libstdc++-devel"), ("debian:13", "g++"), ("alpine:3.25", "libstdc++-dev")],
+)
+def test_cgo_wrapping_cpp_links_with_stdcpp(release: str, package: str) -> None:
+    # grocksdb on Fedora 45 (#16): "/usr/bin/ld.bfd: cannot find -lstdc++"
+    assert provider("-lstdc++", find_distro(release)) == package
