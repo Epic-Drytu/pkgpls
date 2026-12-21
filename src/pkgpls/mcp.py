@@ -59,7 +59,8 @@ TOOLS: list[dict[str, Any]] = [
             "package indexes of 22 releases, with the install command for each. When the library "
             "is installed with a version the build does not take, it says so instead. It "
             "also takes package names the package manager does not find, such as libasound2 or "
-            "libssl-dev, and gives this release's name for the same files."
+            "libssl-dev, and gives this release's name for the same files. For a file you have, "
+            "use scan_files or where_runs, not ldd output."
         ),
         "inputSchema": {
             "type": "object",
@@ -106,7 +107,9 @@ TOOLS: list[dict[str, Any]] = [
             "packages a Linux release needs for all of them, with one install command. Use it "
             "for a Dockerfile, after pip or npm install, or when a program fails one missing "
             "library at a time. It also reports symbol versions (GLIBC_2.38, GLIBCXX_3.4.32, "
-            "CXXABI_1.3.15, GCC_14.0.0) the release is too old for."
+            "CXXABI_1.3.15, GCC_14.0.0) the release is too old for. It reads only what the files "
+            "themselves ask for, which ldd does not: ldd adds what this machine's copies of those "
+            "libraries need, and that can differ on another release."
         ),
         "inputSchema": {
             "type": "object",
@@ -121,7 +124,8 @@ TOOLS: list[dict[str, Any]] = [
         "description": (
             "Tell, for each of 22 Linux releases, whether these native files can run there and "
             "what to install, or why they cannot: a glibc that is too old, or musl. Use it to "
-            "choose a base image or before shipping a binary."
+            "choose a base image, before shipping a binary, or to write install lines for "
+            "several images at once."
         ),
         "inputSchema": {
             "type": "object",
