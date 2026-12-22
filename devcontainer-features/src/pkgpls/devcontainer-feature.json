@@ -1,0 +1,26 @@
+{
+  "id": "pkgpls",
+  "version": "0.1.0",
+  "name": "pkgpls",
+  "description": "Install pkgpls (and its Claude Code plugin when Claude Code is present) so missing Linux packages are named and checked.",
+  "documentationURL": "https://github.com/lucas-gonzales-dev/pkgpls#dev-container",
+  "options": {
+    "version": {
+      "type": "string",
+      "proposals": [
+        "latest"
+      ],
+      "default": "latest",
+      "description": "pkgpls version to install from PyPI (or 'latest')."
+    },
+    "installClaudePlugin": {
+      "type": "boolean",
+      "default": true,
+      "description": "Install the pkgpls Claude Code plugin when the claude CLI is present."
+    }
+  },
+  "installsAfter": [
+    "ghcr.io/devcontainers/features/python",
+    "ghcr.io/devcontainers/features/node"
+  ]
+}
