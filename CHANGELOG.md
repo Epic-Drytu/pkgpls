@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most
 of the calls with pkgpls were not answers: reading the tools' schemas, asking `find_package`

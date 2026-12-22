@@ -18,6 +18,13 @@ error and get the package on 22 Linux releases at once, offline.
 
 ## What's new
 
+**0.5.7** makes agents spend fewer calls: `find_package` answers for this machine's release
+when no distro is given, `verify_packages` says which packages are installed already, and the
+tool descriptions ask for the whole output in one call. The agent hook can also ask a fast model
+whether a command hit the error or only read it in a log, and stay quiet on the second: on 63
+real firings it silenced 13 of the 24 false ones and none of the 39 that helped. Off unless you
+turn it on (see "Optional: a second look by a fast model" below).
+
 **0.5.6** answers `gcc-c++` for `-lstdc++` on Fedora, RHEL, Amazon Linux and openSUSE (found
 rerunning Epic-Drytu's Go test), reads pkgconf's short `Package 'gdk-3.0' not found`, and starts
 faster: the first `find --distro` of a session went from 1.7 s to 0.25 s on a cold disk. The
@@ -416,7 +423,7 @@ binary), with [pre-commit](https://pre-commit.com):
 ```yaml
 repos:
   - repo: https://github.com/lucas-gonzales-dev/pkgpls
-    rev: v0.5.6
+    rev: v0.5.7
     hooks:
       - id: pkgpls-check
         args: [.venv]
@@ -427,7 +434,7 @@ repos:
 The report also goes to the job summary:
 
 ```yaml
-- uses: lucas-gonzales-dev/pkgpls@v0.5.6
+- uses: lucas-gonzales-dev/pkgpls@v0.5.7
   with:
     paths: .venv
     distro: debian:13
