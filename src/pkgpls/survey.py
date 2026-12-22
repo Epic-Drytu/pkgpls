@@ -168,6 +168,11 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"command '({_PROGRAM})' failed: No such file or directory", "bin:{}"),  # setuptools
         (rf"Error: not found: ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # node-gyp
         (rf"(?<![\w+-])({_PROGRAM}) executable not found\. Please set", "bin:{}"),  # pyproj
+        (r"(CMake) executable is not found\. Please use", "bin:cmake"),  # cmake-js (taglib3)
+        # CMake's ExternalProject, which clones what it builds (taglib3)
+        (r"error: could not find (git) for clone of", "bin:git"),
+        # node-gphoto2: "ERROR: libgphoto2 seems not to be installed." after pkg-config said no
+        (r"ERROR: (lib[\w+-]{1,40}) seems not to be installed", "{}.pc"),
         (rf"Error: spawn ({_PROGRAM}) ENOENT", "bin:{}"),  # Node.js
         (rf"code ENOENT\n[^\n]{{0,20}}syscall spawn ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # npm
         (rf"linker `({_PROGRAM})` not found", "bin:{}"),  # rustc
@@ -292,6 +297,8 @@ _WRONG_VERSIONS = [
 # A configure script probes for many headers that it can do without, so a whole log names them
 # only when it names nothing else. Ruby's mkmf writes the same.
 _PROBE = re.compile(rf"checking for ({_HEADER})\.\.\. no")
+# What CMake's and autoconf's checks found, which a whole log names next to what is missing
+_FOUND_PROBE = re.compile(rf"(?:Looking for|checking for) ({_HEADER})(?: - found|\.\.\. yes)")
 # AC_CHECK_LIB: checking for ut_read_xml in -ludunits2... no
 # Function checks look the same, but function names have underscores: pthread_create
 # Builds look for a package manager to learn where they run, and do without it
@@ -352,6 +359,9 @@ def names_in(text: str) -> list[str]:
         # A whole build log also names many files that are fine, so plain names are the last resort.
         matches = _NAMES.finditer(text)
         found = [m[0] for m in matches if not m["library"] or _is_library(m["library"])]
+        # ... but not those the build says it has: "-- Looking for stdint.h - found"
+        present = {m[1] for m in _FOUND_PROBE.finditer(text)}
+        found = [name for name in found if name not in present]
     if not found and re.fullmatch(
         rf"\s*(?:package:)?{_PACKAGE}(?:\s+(?:package:)?{_PACKAGE}){{0,50}}\s*", text
     ):
@@ -567,6 +577,12 @@ def _stem(name: str) -> str:
     return base.rpartition(".")[0] if base.endswith((".h", ".hpp")) else ""
 
 
+# Headers that a build finds through its pkg-config -I, written without their directory
+_IN_SUBDIRECTORY = {
+    name: f"PCSC/{name}" for name in ("winscard.h", "wintypes.h", "pcsclite.h", "reader.h")
+}
+
+
 def provider(name: str, distro: Distro) -> str | None:
     """The package with this library. For GLIBC_2.38, the version the distro has if enough."""
     if version := _VERSION.fullmatch(name):
@@ -578,6 +594,8 @@ def provider(name: str, distro: Distro) -> str | None:
         return _same_files(name.removeprefix("package:"), distro)
     if name in distro.packages:
         return distro.packages[name]
+    if name in _IN_SUBDIRECTORY:  # winscard.h for pcsclite, in /usr/include/PCSC
+        return provider(_IN_SUBDIRECTORY[name], distro)
     by_distro = (
         _DEVELOPMENT.get(name)
         or _DEVELOPMENT.get(_stem(name))

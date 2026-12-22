@@ -31,6 +31,24 @@ three down to gdal's version, a header Python 3.11 removed (sasl) and no systemd
 - `dpkg-architecture: command not found` is left out outside Debian and Ubuntu. pygame runs it to
   learn where Debian keeps libraries and goes on without it, and on Fedora pkgpls had named `dpkg-dev`.
 
+A wider run of `tests/e2e/npm-source.sh` as well: 17 more npm packages with native code (mdns,
+node-hid, pcap, authenticate-pam, sd-notify, gphoto2, krb5, pcsclite, midi, dbus and others) on
+Debian 13 and Fedora 45. Jev put 3 of the Debian failures down to a missing package that pkgpls
+had no answer for; with these fixes all three get past it: gphoto2 and pcsclite build, and taglib3 gets its
+cmake, git, Boost and zlib before it stops on a C++ error of its own. The rest
+are the packages' own: libxslt does not build with today's Node, imagemagick-native wants the
+ImageMagick 6 that Debian 13 no longer has, and taglib3 is too old for Fedora's CMake 4.
+
+- `winscard.h` without its `PCSC/` directory (pcsclite), as a build that has pcsc-lite's `-I`
+  includes it, names pcsc-lite's development package.
+- cmake-js's `CMake executable is not found` names `cmake`, and CMake's `could not find git for
+  clone of` names `git` (taglib3).
+- `ERROR: libgphoto2 seems not to be installed.`, which gphoto2's install script prints after
+  asking pkg-config quietly, names libgphoto2's development package.
+- In a whole log with no error pkgpls knows, a header that CMake or configure says it found
+  (`-- Looking for stdint.h - found`) is no longer taken for a missing one. taglib3, stopping on
+  its own C++ error on Debian, had been told to install `libc6-dev`.
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most

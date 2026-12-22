@@ -40,6 +40,8 @@ SIGNS = (
     "in repository pool",
     "cannot open shared object file",
     "cannot read spec file",
+    "seems not to be installed",
+    "for clone of",
     "Error loading shared library",
     "not found",
     "fatal error: ",
