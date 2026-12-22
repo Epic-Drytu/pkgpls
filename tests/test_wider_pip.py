@@ -118,3 +118,12 @@ def test_dpkg_tools_only_where_dpkg_is_the_package_manager() -> None:
     assert one_of_each(names, find_distro("fedora:45")) == ["freetype2.pc"]
     assert one_of_each(names, find_distro("alpine:3.25")) == ["freetype2.pc"]
     assert one_of_each(names, find_distro("debian:13")) == names
+
+
+def test_a_bare_library_musl_could_not_load_is_the_development_package() -> None:
+    # h5py on Alpine: "Error loading shared library libhdf5.so: No such file or directory"
+    log = "error: Error loading shared library libhdf5.so: No such file or directory"
+    assert names_in(log) == ["-lhdf5"]
+    assert provider("-lhdf5", find_distro("alpine:3.25")) == "hdf5-dev"
+    numbered = "Error loading shared library libportaudio.so.2: No such file or directory"
+    assert names_in(numbered) == ["libportaudio.so.2"]

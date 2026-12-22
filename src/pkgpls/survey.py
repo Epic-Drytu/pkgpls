@@ -102,7 +102,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
     for pattern, kind in (
         (r"version [`']((?:GLIBC|GLIBCXX|CXXABI|GCC)_\d{1,4}(?:\.\d{1,4}){1,3})' not found", "{}"),
         (rf"({_LIBRARY}): cannot open shared object file", _opened),
-        (rf"Error loading shared library ({_DOTTED})", "{}"),  # musl
+        (rf"Error loading shared library ({_DOTTED})", _opened),  # musl
         (rf"({_LIBRARY}) => not found", "{}"),  # ldd
         (rf"fatal error: ({_HEADER}): No such file", "{}"),  # GCC
         (rf"error: {_QUOTE}({_HEADER}){_QUOTE} file not found", "{}"),  # Clang, Swift, Zig

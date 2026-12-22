@@ -6,7 +6,10 @@ A wider run of `tests/e2e/pip-source.sh`: 28 more PyPI packages with native code
 and Debian 13, the failures sorted by `tools/triage.py` (Jev). On Fedora, pkgpls got 13 of the 19
 builds that needed a system package through; with these fixes, 18 (the last is mpi4py, whose MPI
 Fedora keeps off the PATH). On Debian it now names the right package for all 22; two still do not
-build, for reasons outside pkgpls (pymssql wants a newer FreeTDS than Debian 13 has).
+build, for reasons outside pkgpls (pymssql wants a newer FreeTDS than Debian 13 has). On Alpine 3.25,
+22 of the 28 build (h5py rerun with the fix below), and pkgpls names the right package for every one that needed a system package
+(pysmbc, pycups and pymssql install it in a sandbox but stop on its scripts); Jev put the other
+three down to gdal's version, a header Python 3.11 removed (sasl) and no systemd.
 `tests/e2e/gem-source.sh` on Fedora 45 went from 0 of 11 gems to 10.
 
 - `mpc.h` and `-lmpc` (gmpy2) are libmpc's development package everywhere. On Fedora and openSUSE
@@ -15,7 +18,8 @@ build, for reasons outside pkgpls (pymssql wants a newer FreeTDS than Debian 13 
   pkg-config module on most releases.
 - `libhdf5.so: cannot open shared object file` (h5py) names `hdf5-devel`, not `hdf5`: a program
   that opens the bare name needs the file the linker uses, from the development package. Names
-  with a number (`libportaudio.so.2`) are unchanged. `-lhdf5` now has an answer too.
+  with a number (`libportaudio.so.2`) are unchanged. `-lhdf5` now has an answer too. The same
+  for musl's `Error loading shared library libhdf5.so`: on Alpine it had named `hdf5`.
 - `proj executable not found` (pyproj) names the `proj` program.
 - `mpi.h` (mpi4py) where the MPI compilers land on the PATH: `mpi-default-dev` on Debian and
   Ubuntu, `openmpi-dev` on Alpine, `openmpi` on Arch.
