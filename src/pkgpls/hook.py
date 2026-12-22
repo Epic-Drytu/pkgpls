@@ -39,6 +39,7 @@ SIGNS = (
     "target not found",
     "in repository pool",
     "cannot open shared object file",
+    "cannot read spec file",
     "Error loading shared library",
     "not found",
     "fatal error: ",

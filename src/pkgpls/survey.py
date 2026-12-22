@@ -28,6 +28,12 @@ _QUOTE = "[\"'`\N{LEFT SINGLE QUOTATION MARK}\N{RIGHT SINGLE QUOTATION MARK}]"
 _VERSION = re.compile(r"(?<!\w)(GLIBC|GLIBCXX|CXXABI|GCC)_(\d+(?:\.\d+)+)")
 
 
+def _opened(name: str) -> str:
+    """-lhdf5 for libhdf5.so: a program that opens the bare name needs the file the linker uses,
+    which comes with the development package (h5py's build). libhdf5.so.310 stays as it is."""
+    return f"-l{name[3:-3]}" if name.startswith("lib") and name.endswith(".so") else name
+
+
 def _library_file(name: str) -> str:
     """libgobject-2.0.so.0 for gobject-2.0-0, libcairo.so.2 for cairo-2, libGL.so for GL."""
     if _is_library(name):
@@ -95,7 +101,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
     (re.compile(pattern), kind)
     for pattern, kind in (
         (r"version [`']((?:GLIBC|GLIBCXX|CXXABI|GCC)_\d{1,4}(?:\.\d{1,4}){1,3})' not found", "{}"),
-        (rf"({_LIBRARY}): cannot open shared object file", "{}"),
+        (rf"({_LIBRARY}): cannot open shared object file", _opened),
         (rf"Error loading shared library ({_DOTTED})", "{}"),  # musl
         (rf"({_LIBRARY}) => not found", "{}"),  # ldd
         (rf"fatal error: ({_HEADER}): No such file", "{}"),  # GCC
@@ -161,6 +167,7 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"Can't exec \"({_PROGRAM})\": No such file or directory", "bin:{}"),  # autoreconf
         (rf"command '({_PROGRAM})' failed: No such file or directory", "bin:{}"),  # setuptools
         (rf"Error: not found: ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # node-gyp
+        (rf"(?<![\w+-])({_PROGRAM}) executable not found\. Please set", "bin:{}"),  # pyproj
         (rf"Error: spawn ({_PROGRAM}) ENOENT", "bin:{}"),  # Node.js
         (rf"code ENOENT\n[^\n]{{0,20}}syscall spawn ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # npm
         (rf"linker `({_PROGRAM})` not found", "bin:{}"),  # rustc
@@ -169,6 +176,13 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"Could not find `({_PROGRAM})`\. If", "bin:{}"),  # prost
         (rf"Cannot run program \"({_PROGRAM})\"[^\n]{{0,200}}?error[=:] ?2\b", "bin:{}"),  # Java
         (rf"Errno::ENOENT: No such file or directory - ({_PROGRAM})(?![\w./+-])", "bin:{}"),
+        (rf"No such file or directory - ({_PROGRAM}) \(Errno::ENOENT\)", "bin:{}"),  # extconf.rb
+        # Fedora's compiler flags name a spec file from redhat-rpm-config, a weak dependency of
+        # ruby-devel and python3-devel that --setopt=install_weak_deps=False leaves out (#19)
+        (
+            rf"cannot read spec file {_QUOTE}/usr/lib/rpm/redhat/(redhat-[\w-]{{1,40}}){_QUOTE}",
+            "{}",
+        ),
         # Ubuntu's command-not-found, in any language: the program, then how to install it
         (rf"'({_PROGRAM})'[^\n]{{1,120}}:\n{{1,2}}sudo (?:apt|snap) {{1,2}}install ", "bin:{}"),
         (rf'exec: "({_PROGRAM})": executable file not found in \$PATH', "bin:{}"),  # Go
@@ -430,6 +444,22 @@ def version_advice(name: str) -> str:
 # Libraries with no pkg-config module, whose development files the indexes leave out (they list
 # libltdl.so.7, not libltdl.so): the package with them, by distro. xmlsec links with -lltdl, and
 # cgo packages that wrap C++ (grocksdb) with -lstdc++. Debian's is versioned, so g++ brings it.
+_REDHAT_RPM_CONFIG = {
+    "fedora": "redhat-rpm-config",
+    "rhel": "redhat-rpm-config",
+    "amazonlinux": "amazon-rpm-config",
+}
+_FREETDS = {
+    "debian": "freetds-dev",
+    "ubuntu": "freetds-dev",
+    "fedora": "freetds-devel",
+    "rhel": "freetds-devel@EPEL",
+    "opensuse": "freetds-devel",
+    "tumbleweed": "freetds-devel",
+    "alpine": "freetds-dev",
+    "arch": "freetds",
+    "void": "freetds-devel",
+}
 _DEVELOPMENT = {
     "stdc++": {
         "debian": "g++",
@@ -444,6 +474,48 @@ _DEVELOPMENT = {
         "void": "libstdc++-devel",
         "wolfi": "libstdc++-dev",
     },
+    # gmpy2 includes mpc.h. Fedora's index also has a libmpc.so: an XFCE panel plugin.
+    "mpc": {
+        "debian": "libmpc-dev",
+        "ubuntu": "libmpc-dev",
+        "fedora": "libmpc-devel",
+        "rhel": "libmpc-devel",
+        "amazonlinux": "libmpc-devel",
+        "opensuse": "mpc-devel",
+        "tumbleweed": "mpc-devel",
+        "alpine": "mpc1-dev",
+        "arch": "libmpc",
+        "void": "libmpc-devel",
+        "wolfi": "mpc-dev",
+    },
+    # plyvel includes leveldb/db.h. Only Fedora's and RHEL's leveldb have a pkg-config module.
+    "leveldb/": {
+        "debian": "libleveldb-dev",
+        "ubuntu": "libleveldb-dev",
+        "fedora": "leveldb-devel",
+        "rhel": "leveldb-devel@EPEL",
+        "opensuse": "leveldb-devel",
+        "tumbleweed": "leveldb-devel",
+        "alpine": "leveldb-dev",
+        "arch": "leveldb",
+        "void": "leveldb-devel",
+    },
+    # Spec files that Fedora's gcc flags name (-specs=/usr/lib/rpm/redhat/redhat-hardened-cc1)
+    "redhat-hardened-cc1": _REDHAT_RPM_CONFIG,
+    "redhat-hardened-ld": _REDHAT_RPM_CONFIG,
+    "redhat-annobin-cc1": _REDHAT_RPM_CONFIG,
+    "redhat-hardened-ld-errors": _REDHAT_RPM_CONFIG,
+    # mpi4py. Only where the MPI compilers land on the PATH: Fedora and openSUSE keep them in
+    # their own directories, for environment modules, and the build would still fail.
+    "mpi": {
+        "debian": "mpi-default-dev",
+        "ubuntu": "mpi-default-dev",
+        "alpine": "openmpi-dev",
+        "arch": "openmpi",
+    },
+    # FreeTDS's DB-Library, for pymssql
+    "sqlfront": _FREETDS,
+    "sybdb": _FREETDS,
     "ltdl": {
         "debian": "libltdl-dev",
         "ubuntu": "libltdl-dev",
@@ -496,10 +568,15 @@ def provider(name: str, distro: Distro) -> str | None:
         return _same_files(name.removeprefix("package:"), distro)
     if name in distro.packages:
         return distro.packages[name]
+    by_distro = (
+        _DEVELOPMENT.get(name)
+        or _DEVELOPMENT.get(_stem(name))
+        or _DEVELOPMENT.get(name.partition("/")[0] + "/", {})
+    )
+    if development := by_distro.get(distro.name):
+        return development
     if name.startswith("-l") and (linked := f"lib{name[2:]}.so") in distro.packages:
         return distro.packages[linked]  # the file the linker looks for, where the index has it
-    if development := _DEVELOPMENT.get(_stem(name), {}).get(distro.name):
-        return development
     if name.endswith(".so") and (library := distro.library_named(name[3:-3])):
         return distro.packages[library]
     if name.startswith("cmake:"):
@@ -511,8 +588,9 @@ def provider(name: str, distro: Distro) -> str | None:
         if module and own.startswith(f"{module}-") and f"pc:{own}" in distro.packages:
             module = own
     package = distro.packages.get(f"pc:{module}")
-    if not package and name.startswith("-l"):  # -lpcre, whose module is libpcre
-        package = distro.packages.get(f"pc:lib{name[2:]}")
+    if not package and name.startswith("-l"):  # -lhdf5, whose module is hdf5; -lpcre, libpcre
+        own = name[2:]
+        package = distro.packages.get(f"pc:{own}") or distro.packages.get(f"pc:lib{own}")
     return package if package or _is_library(name) else distro.packages.get(f"bin:{name}")
 
 

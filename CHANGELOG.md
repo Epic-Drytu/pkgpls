@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+A wider run of `tests/e2e/pip-source.sh`: 28 more PyPI packages with native code, on Fedora 45
+and Debian 13, the failures sorted by `tools/triage.py` (Jev). On Fedora, pkgpls got 13 of the 19
+builds that needed a system package through; with these fixes, 18 (the last is mpi4py, whose MPI
+Fedora keeps off the PATH). On Debian it now names the right package for all 22; two still do not
+build, for reasons outside pkgpls (pymssql wants a newer FreeTDS than Debian 13 has).
+`tests/e2e/gem-source.sh` on Fedora 45 went from 0 of 11 gems to 10.
+
+- `mpc.h` and `-lmpc` (gmpy2) are libmpc's development package everywhere. On Fedora and openSUSE
+  `-lmpc` named `xfce4-mpc-plugin`, whose panel plugin is also called `libmpc.so`.
+- `leveldb/db.h` (plyvel) and FreeTDS's `sqlfront.h` and `sybdb.h` (pymssql), which have no
+  pkg-config module on most releases.
+- `libhdf5.so: cannot open shared object file` (h5py) names `hdf5-devel`, not `hdf5`: a program
+  that opens the bare name needs the file the linker uses, from the development package. Names
+  with a number (`libportaudio.so.2`) are unchanged. `-lhdf5` now has an answer too.
+- `proj executable not found` (pyproj) names the `proj` program.
+- `mpi.h` (mpi4py) where the MPI compilers land on the PATH: `mpi-default-dev` on Debian and
+  Ubuntu, `openmpi-dev` on Alpine, `openmpi` on Arch.
+- From Epic-Drytu's gem run on Fedora 45 ([#19](https://github.com/lucas-gonzales-dev/pkgpls/pull/19)),
+  which also makes `tests/e2e/gem-source.sh` run on Fedora and Alpine: `cannot read spec file
+  '/usr/lib/rpm/redhat/redhat-hardened-cc1'` names `redhat-rpm-config` (`amazon-rpm-config` on
+  Amazon Linux), which `--setopt=install_weak_deps=False` leaves out and every C extension then
+  needs; and Ruby's `No such file or directory - which (Errno::ENOENT)` names `which`.
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most
