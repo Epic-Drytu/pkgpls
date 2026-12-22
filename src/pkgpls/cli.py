@@ -30,6 +30,7 @@ from .survey import (
     instead,
     is_symbol_version,
     names_in,
+    needed_on,
     one_of_each,
     pip_packages,
     provider,
@@ -107,6 +108,8 @@ def _find(args: argparse.Namespace) -> int:
             print(f"pkgpls: {_safe(item.advice)}", file=sys.stderr)
         return 1 if wrong else code
     distros = [find_distro(name) for name in ([args.distro] if args.distro else supported())]
+    if args.distro:
+        names = [name for name in names if needed_on(name, distros[0])]
     answers = {
         name: {d.id: found for d in distros if (found := provider(name, d))} for name in names
     }

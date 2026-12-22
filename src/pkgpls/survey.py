@@ -536,10 +536,20 @@ _EITHER = (
 )
 
 
+# Where dpkg is the package manager, so a build that runs its tools needs them
+_DPKG_FAMILIES = frozenset({"debian", "ubuntu"})
+
+
+def needed_on(name: str, distro: Distro) -> bool:
+    """False for a Debian tool that a build elsewhere only tried: pygame runs dpkg-architecture
+    to learn where Debian keeps libraries, and on Fedora goes on without it."""
+    return not name.startswith("bin:dpkg-") or distro.name in _DPKG_FAMILIES
+
+
 def one_of_each(names: Sequence[str], distro: Distro) -> list[str]:
-    """The names, keeping only the first of a set of alternatives that this release has."""
+    """The names this release needs, keeping only the first of a set of alternatives it has."""
     kept: list[str] = []
-    for name in names:
+    for name in filter(lambda name: needed_on(name, distro), names):
         group = next((group for group in _EITHER if name in group), None)
         taken = group and any(other in group and provider(other, distro) for other in kept)
         if not taken:

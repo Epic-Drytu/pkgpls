@@ -24,6 +24,8 @@ build, for reasons outside pkgpls (pymssql wants a newer FreeTDS than Debian 13 
   '/usr/lib/rpm/redhat/redhat-hardened-cc1'` names `redhat-rpm-config` (`amazon-rpm-config` on
   Amazon Linux), which `--setopt=install_weak_deps=False` leaves out and every C extension then
   needs; and Ruby's `No such file or directory - which (Errno::ENOENT)` names `which`.
+- `dpkg-architecture: command not found` is left out outside Debian and Ubuntu. pygame runs it to
+  learn where Debian keeps libraries and goes on without it, and on Fedora pkgpls had named `dpkg-dev`.
 
 ## 0.5.7 (2026-12-21)
 

@@ -9,7 +9,7 @@ from __future__ import annotations
 import pytest
 
 from pkgpls.distro import find_distro
-from pkgpls.survey import names_in, provider
+from pkgpls.survey import names_in, one_of_each, provider
 
 
 @pytest.mark.parametrize(
@@ -110,3 +110,11 @@ def test_mpi_only_where_its_compilers_are_on_the_path() -> None:
     # mpi4py: "_configtest.c:2:10: fatal error: mpi.h: No such file or directory"
     assert provider("mpi.h", find_distro("debian:13")) == "mpi-default-dev"
     assert provider("mpi.h", find_distro("fedora:45")) is None
+
+
+def test_dpkg_tools_only_where_dpkg_is_the_package_manager() -> None:
+    # pygame: "/bin/sh: line 1: dpkg-architecture: command not found", then it goes on
+    names = ["bin:dpkg-architecture", "freetype2.pc"]
+    assert one_of_each(names, find_distro("fedora:45")) == ["freetype2.pc"]
+    assert one_of_each(names, find_distro("alpine:3.25")) == ["freetype2.pc"]
+    assert one_of_each(names, find_distro("debian:13")) == names
