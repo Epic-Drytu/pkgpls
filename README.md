@@ -444,7 +444,25 @@ The report also goes to the job summary:
 
 The [Dev Container Feature](https://containers.dev/implementors/features/) under
 `devcontainer-features/src/pkgpls` installs `pkgpls` (and its Claude Code plugin when the `claude`
-CLI is present):
+CLI is present).
+
+`ghcr.io/lucas-gonzales-dev/features/pkgpls:0` is not on ghcr.io yet (referencing it today will
+fail to build). Until it is published, copy `devcontainer-features/src/pkgpls` into your project's
+`.devcontainer/` folder — the spec only allows local Feature paths inside `.devcontainer/` — and
+add it to `devcontainer.json`:
+
+```json
+{
+  "features": {
+    "./pkgpls": {
+      "version": "latest",
+      "installClaudePlugin": true
+    }
+  }
+}
+```
+
+Once published, it can be referenced directly from ghcr.io:
 
 ```json
 {
@@ -453,16 +471,6 @@ CLI is present):
       "version": "latest",
       "installClaudePlugin": true
     }
-  }
-}
-```
-
-Or directly from a local checkout:
-
-```json
-{
-  "features": {
-    "./devcontainer-features/src/pkgpls": {}
   }
 }
 ```
