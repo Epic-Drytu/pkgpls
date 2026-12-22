@@ -65,6 +65,11 @@ tesseract-sys build; hdf5-sys gets HDF5 and then refuses Fedora's 2.1, which it 
   alone (or `clang23-libclang` on Alpine) they stay missing. The same for `'limits.h'`, which
   glibc's own limits.h goes on to (ffmpeg-sys-next), and which had named glibc's headers.
 
+From Epic-Drytu's R run on Fedora 45 ([#23](https://github.com/lucas-gonzales-dev/pkgpls/pull/23)),
+which also makes `tests/e2e/r-packages.sh` run on Fedora and Alpine (24 of its 25 CRAN packages
+built on Fedora): `libudunits2.so was not found` (units) names udunits2's development package on
+Fedora, RHEL (EPEL), openSUSE and Alpine, where only its runtime library was known.
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most

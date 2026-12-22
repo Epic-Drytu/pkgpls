@@ -536,6 +536,14 @@ _DEVELOPMENT = {
         "arch": "leveldb",
         "void": "leveldb-devel",
     },
+    # R's units: "libudunits2.so was not found"; elsewhere only the runtime library is indexed
+    "udunits2": {
+        "fedora": "udunits2-devel",
+        "rhel": "udunits2-devel@EPEL",
+        "opensuse": "udunits2-devel",
+        "tumbleweed": "udunits2-devel",
+        "alpine": "udunits-dev",
+    },
     # Spec files that Fedora's gcc flags name (-specs=/usr/lib/rpm/redhat/redhat-hardened-cc1)
     "redhat-hardened-cc1": _REDHAT_RPM_CONFIG,
     "redhat-hardened-ld": _REDHAT_RPM_CONFIG,
