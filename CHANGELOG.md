@@ -49,6 +49,22 @@ ImageMagick 6 that Debian 13 no longer has, and taglib3 is too old for Fedora's 
   (`-- Looking for stdint.h - found`) is no longer taken for a missing one. taglib3, stopping on
   its own C++ error on Debian, had been told to install `libc6-dev`.
 
+And of `tests/e2e/cargo-source.sh`: 19 more `-sys` crates (GStreamer, Cairo, Pango, GPGME,
+pcsc, libmagic, systemd, TPM2, FFmpeg, Tesseract, HDF5 and others) on Fedora 45 and Alpine 3.25.
+Jev put 3 of the Fedora failures down to a missing package; libheif-sys only wants one of its
+features chosen. With these fixes ffmpeg-sys-next (which had given up after five rounds) and
+tesseract-sys build; hdf5-sys gets HDF5 and then refuses Fedora's 2.1, which it is too old for.
+
+- `FFmpeg not found` (ffmpeg-sys-next) names all seven FFmpeg development packages at once. The
+  crate asks pkg-config for one library at a time, so on Fedora, where each is its own package,
+  it took a round per library and ran out of rounds.
+- hdf5-sys's `Unable to locate HDF5 root directory and/or headers` names HDF5's development
+  package.
+- bindgen's `ClangDiagnostic(... fatal error: 'stddef.h' file not found` (tesseract-sys) names
+  `clang`: libclang finds the headers it ships through the clang program, so with `clang-libs`
+  alone (or `clang23-libclang` on Alpine) they stay missing. The same for `'limits.h'`, which
+  glibc's own limits.h goes on to (ffmpeg-sys-next), and which had named glibc's headers.
+
 ## 0.5.7 (2026-12-21)
 
 Fewer tool calls for agents. In the Gemini runs of [docs/benchmark.md](docs/benchmark.md), most

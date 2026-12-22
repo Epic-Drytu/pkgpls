@@ -97,6 +97,21 @@ def _package_names(names: str) -> str:
 
 
 # How loaders, compilers, linkers and pkg-config say that something is missing.
+# Headers that come with the compiler, not with the C library
+# (glibc's limits.h includes the compiler's with #include_next)
+_CLANG_OWN = ("stddef", "stdarg", "stdbool", "stdatomic", "stdalign", "float", "limits", "iso646")
+
+# The libraries FFmpeg's bindings link by default
+_FFMPEG = (
+    "libavutil",
+    "libavcodec",
+    "libavformat",
+    "libavfilter",
+    "libavdevice",
+    "libswscale",
+    "libswresample",
+)
+
 _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
     (re.compile(pattern), kind)
     for pattern, kind in (
@@ -169,6 +184,15 @@ _ERRORS: list[tuple[re.Pattern[str], str | Callable[[str], str]]] = [
         (rf"Error: not found: ({_PROGRAM})(?![\w./+-])", "bin:{}"),  # node-gyp
         (rf"(?<![\w+-])({_PROGRAM}) executable not found\. Please set", "bin:{}"),  # pyproj
         (r"(CMake) executable is not found\. Please use", "bin:cmake"),  # cmake-js (taglib3)
+        # ffmpeg-sys-next asks pkg-config for one library at a time and needs them all
+        (r"error: (FFmpeg) not found\.", " ".join(f"{lib}.pc" for lib in _FFMPEG)),
+        (r"(Unable) to locate HDF5 root directory and/or headers", "hdf5.h"),  # hdf5-sys
+        # bindgen's libclang finds its own stddef.h only where the clang program is (tesseract-sys)
+        (
+            r"ClangDiagnostic\(\"[^\"]{0,300}?fatal error: "
+            rf"'((?:{'|'.join(_CLANG_OWN)})\.h)' file not found",
+            "bin:clang",
+        ),
         # CMake's ExternalProject, which clones what it builds (taglib3)
         (r"error: could not find (git) for clone of", "bin:git"),
         # node-gphoto2: "ERROR: libgphoto2 seems not to be installed." after pkg-config said no
@@ -395,6 +419,8 @@ def errors_in(text: str, *, probes: bool) -> list[str]:
         found += [f"-l{match[1]}" for match in _LIBRARY_PROBE.finditer(text)]
         found += [match[1] for match in _CONFIG_PROBE.finditer(text)]
         found += [f"bin:{match[1]}" for match in _PROGRAM_PROBE.finditer(text)]
+    if "bin:clang" in found:  # libclang's own headers, which come with clang
+        found = [name for name in found if name.removesuffix(".h") not in _CLANG_OWN]
     # gsl-config is read as a config program already
     return list(dict.fromkeys(n for n in found if not n.startswith("bin:") or n[4:] not in found))
 

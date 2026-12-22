@@ -42,6 +42,8 @@ SIGNS = (
     "cannot read spec file",
     "seems not to be installed",
     "for clone of",
+    "root directory and/or headers",
+    "ClangDiagnostic",
     "Error loading shared library",
     "not found",
     "fatal error: ",
